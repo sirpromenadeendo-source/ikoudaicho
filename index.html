@@ -109,7 +109,7 @@ tr.selected td{background:#ddeeff}
 
 /* マスター設定 */
 .master-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
-.master-item{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #ccc;border-radius:6px;background:#fff}
+.master-item{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;border:1px solid #ccc;border-radius:6px;background:#fff}
 .master-item input{padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px}
 .master-item .pfx{width:64px;font-family:monospace}
 .master-item .nm{flex:1}
@@ -146,6 +146,33 @@ tr.selected td{background:#ddeeff}
   table{min-width:0}
   @page{margin:15mm}
 }
+
+/* 解釈・切り合い・確認 */
+.sec-badge{margin-left:8px;background:#e67e22;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:bold}
+.sec-badge:empty{display:none}
+.interp-card{background:#fff;border:1px solid #ccc;border-radius:6px;padding:10px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+.interp-card h4{font-size:14px;color:#1a3f60;margin:0}
+.interp-hint{font-size:12px;color:#777}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #2c5f8a;background:#eaf3fb;color:#2c5f8a;border-radius:14px;padding:4px 10px;font-size:13px;cursor:pointer}
+.chip.on{background:#2c5f8a;color:#fff}
+.seg{display:inline-flex;border:1px solid #2c5f8a;border-radius:6px;overflow:hidden;align-self:flex-start}
+.seg button{border:none;background:#fff;color:#2c5f8a;padding:7px 14px;font-size:13px;font-weight:bold;cursor:pointer;border-left:1px solid #2c5f8a}
+.seg button:first-child{border-left:none}
+.seg button.on{background:#2c5f8a;color:#fff}
+.need{border-color:#e67e22!important;background:#fff8f0!important}
+.seg.need{box-shadow:0 0 0 2px #f5c08a}
+.row-card{background:#fff;border:1px solid #ccc;border-radius:6px;padding:8px;margin-bottom:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative}
+.row-card .full{grid-column:1/-1}
+.row-card .row-del{position:absolute;top:6px;right:6px;background:#e74c3c;color:#fff;border:none;border-radius:3px;padding:2px 8px;font-size:12px;cursor:pointer}
+.row-card label{font-size:11px}
+.add-row{border:2px dashed #2c5f8a;border-radius:6px;padding:9px;text-align:center;color:#2c5f8a;font-size:13px;font-weight:bold;cursor:pointer;background:#eaf3fb;margin-bottom:6px}
+.reverse-box{font-size:12px;background:#f4f8fb;border:1px solid #d6e4ef;border-radius:6px;padding:8px;margin-bottom:6px;line-height:1.6}
+.reverse-box .ng{color:#c0392b;font-weight:bold}
+.reverse-box .ok{color:#27ae60}
+.interp-ok{color:#27ae60;font-weight:bold}
+.interp-ng{color:#e67e22;font-weight:bold;white-space:nowrap}
+.type-opts{width:100%;margin-top:6px;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:12px}
 .hidden{display:none!important}
 .sep{border:none;border-top:1px solid #e0e8f0;margin:10px 0}
 </style>
@@ -205,6 +232,38 @@ tr.selected td{background:#ddeeff}
   </div>
   <div class="section-body open" id="sec-notes">
     <div class="form-grid" id="fieldNotes"></div>
+  </div>
+
+  <div class="section-hd" onclick="toggleSection('sec-interp')">
+    <span class="section-title">🔍 解釈<span class="sec-badge" id="badge-sec-interp"></span></span>
+    <span class="section-arrow open" id="arr-sec-interp">▶</span>
+  </div>
+  <div class="section-body open" id="sec-interp">
+    <div class="interp-hint" style="margin-bottom:6px">判断には、土層台帳や平面のどの観察から言えるかを「根拠」に書いてください。</div><div id="fieldInterp"></div>
+  </div>
+
+  <div class="section-hd" onclick="toggleSection('sec-cuts')">
+    <span class="section-title">✂ 切り合い<span class="sec-badge" id="badge-sec-cuts"></span></span>
+    <span class="section-arrow open" id="arr-sec-cuts">▶</span>
+  </div>
+  <div class="section-body open" id="sec-cuts">
+    <div id="cutReverse"></div><div id="cutRows"></div><div class="add-row" id="addCutBtn">＋ 切り合いを追加</div><div class="form-group"><label>切り合いメモ</label><textarea data-field="切り合いメモ" placeholder="補足（旧「重複」欄の内容もここに入ります）"></textarea></div>
+  </div>
+
+  <div class="section-hd" onclick="toggleSection('sec-handoff')">
+    <span class="section-title">📐 図化引継ぎ<span class="sec-badge" id="badge-sec-handoff"></span></span>
+    <span class="section-arrow open" id="arr-sec-handoff">▶</span>
+  </div>
+  <div class="section-body open" id="sec-handoff">
+    <div class="form-grid"><div class="form-group full"><label>図化での注意点</label><textarea data-field="図化注意点" placeholder="例：SA断面の3層下面は推定線で描く。南壁際の撹乱は図化しない"></textarea></div><div class="form-group"><label>引継ぎ日</label><input type="date" data-field="図化引継ぎ日"></div></div>
+  </div>
+
+  <div class="section-hd" onclick="toggleSection('sec-review')">
+    <span class="section-title">☑ 確認<span class="sec-badge" id="badge-sec-review"></span></span>
+    <span class="section-arrow open" id="arr-sec-review">▶</span>
+  </div>
+  <div class="section-body open" id="sec-review">
+    <div class="interp-hint" style="margin-bottom:6px">確認した人の問い返しと、調査員の対応を記録します。</div><div id="reviewRows"></div><div class="add-row" id="addReviewBtn">＋ 確認を追加</div>
   </div>
 
   <!-- 写真 -->
@@ -331,46 +390,68 @@ function newTypeId(){return"t_"+uuid().replace(/-/g,"").slice(0,10)}
 // ═══════════════════════════════════════════════════
 // Schema
 // ═══════════════════════════════════════════════════
+// charOptions：性格の候補（種別設定で編集できる）
 const DEFAULT_TYPES=[
-  {prefix:"SI",name:"住居"},
-  {prefix:"SE",name:"井戸"},
-  {prefix:"SD",name:"溝"},
-  {prefix:"SK",name:"土坑"},
-  {prefix:"SH",name:"ピット"},
+  {prefix:"SI",name:"住居",charOptions:["竪穴住居","竪穴状遺構","工房"]},
+  {prefix:"SE",name:"井戸",charOptions:["素掘り井戸","石組井戸","木組井戸"]},
+  {prefix:"SD",name:"溝",charOptions:["区画溝","排水溝","道路側溝","用水路","周溝"]},
+  {prefix:"SK",name:"土坑",charOptions:["貯蔵穴","廃棄土坑","墓坑","粘土採掘坑","落とし穴"]},
+  {prefix:"SH",name:"ピット",charOptions:["柱穴","柱穴（柱痕あり）","小穴"]},
 ];
+const CERTAINTY=["確実","推定","不明"];
+const BURIAL_OPTIONS=["自然堆積","人為埋め戻し","混在","不明"];
+const CUT_RELATIONS=[["新","この遺構が新しい"],["旧","この遺構が古い"],["不明","新旧不明"]];
+const CUT_BASES=["平面","断面","遺物","その他"];
 
 // 調査状況の順番（着手→断面→土注→SP観測→完掘→3D）
 const STATUS_FIELDS=["着手","断面","土注","SP観測","完掘","3D"];
 
-// 基本情報フィールド
+// 基本情報フィールド（性格・年代・重複は「解釈」「切り合い」へ移した）
 const FIELDS_BASIC=[
   ["番号","number"],
   ["枝番","branch"],
   ["位置","text"],
   ["検出面","text"],
-  ["性格","text"],
   ["規模","text"],
   ["主軸方位","text"],
   ["標高","text"],
-  ["年代(構築・廃絶)","text"],
-  ["重複","text"],
   ["出土遺物","textarea"],
 ];
 
-// 記録・所見フィールド
+// 記録・所見フィールド（観察）  [キー, 種類, 表示名]
 const FIELDS_NOTES=[
   ["形状等","textarea"],
   ["土層","textarea"],
-  ["所見","textarea"],
   ["付帯施設","textarea"],
   ["遺物出土状況","textarea"],
+  ["所見","textarea","所見（その他）"],
   ["備考","textarea"],
 ];
+
+// 解釈：各項目に「判断」「根拠」「確度」。required は未記入の表示対象
+const INTERP_ITEMS=[
+  {key:"性格",label:"性格",kind:"chips",required:true,
+   hint:"候補から選ぶか、直接入力してください",
+   placeholder:"例：区画溝"},
+  {key:"埋没過程",label:"埋没過程",kind:"select",options:BURIAL_OPTIONS,required:true,
+   placeholder:""},
+  {key:"時期",label:"時期（構築・廃絶）",kind:"text",required:false,
+   hint:"現場で決めきれない場合は整理時に記入",
+   placeholder:"例：9世紀前半に構築、10世紀に廃絶"},
+];
+const BASIS_PLACEHOLDER={
+  "性格":"どの観察から判断したか（例：調査区を東西に区画する位置にあり、底面に流水の痕跡がない）",
+  "埋没過程":"どの観察から判断したか（例：SA断面2〜4層がブロック状で、レンズ状の堆積がない）",
+  "時期":"根拠となる遺物・切り合い（例：覆土下層から9世紀前半の須恵器坏。SK5に切られる）",
+};
+const OTHER_FIELDS=[["切り合いメモ","textarea"],["図化注意点","textarea"],["図化引継ぎ日","date"]];
 
 function allFields(){
   const a=[...FIELDS_BASIC];
   STATUS_FIELDS.forEach(n=>a.push([n,"bool"],[`${n}_日付`,"date"]));
-  FIELDS_NOTES.forEach(f=>a.push(f));
+  FIELDS_NOTES.forEach(f=>a.push([f[0],f[1]]));
+  INTERP_ITEMS.forEach(it=>a.push([it.key,"text"],[`${it.key}_根拠`,"textarea"],[`${it.key}_確度`,"text"]));
+  OTHER_FIELDS.forEach(f=>a.push(f));
   return a;
 }
 
@@ -381,10 +462,12 @@ function allFields(){
 let st={types:[],activeTypeId:"",items:[],photos:{},selectedId:null,dirty:false,filter:"",sortField:null,sortDir:"asc"};
 let pendingPhotos=[];
 let masterDraft=[];
+let formCuts=[],formReviews=[];
 function typeById(id){return st.types.find(t=>t.id===id)}
 function activeType(){return typeById(st.activeTypeId)}
 function currentRows(){return st.items.filter(r=>r.typeId===st.activeTypeId)}
 function nowText(){const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
+function todayText(){const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
 function featureName(rec){
   const t=typeById(rec.typeId);
   const no=String(rec["番号"]??"").trim();
@@ -393,11 +476,73 @@ function featureName(rec){
 }
 function labelOf(rec){return featureName(rec)||"番号未入力"}
 function defaultRecord(){
-  const o={id:null,typeId:st.activeTypeId,_createdAt:nowText(),_updatedAt:nowText()};
+  const o={id:null,typeId:st.activeTypeId,_createdAt:nowText(),_updatedAt:nowText(),cuts:[],reviews:[]};
   allFields().forEach(([n,k])=>o[n]=k==="bool"?false:"");
   return o;
 }
-function ensureTypeIds(types){return(types||[]).map(t=>t.id?t:{...t,id:newTypeId()})}
+function ensureTypeIds(types){
+  return(types||[]).map(t=>{
+    const o={...t};
+    if(!o.id)o.id=newTypeId();
+    if(!Array.isArray(o.charOptions)){
+      const d=DEFAULT_TYPES.find(x=>x.prefix===o.prefix);
+      o.charOptions=d?[...d.charOptions]:[];
+    }
+    return o;
+  });
+}
+// 旧項目名から新項目名へ（読み込み時に毎回かける）
+function normalizeRecord(r){
+  if(r["年代(構築・廃絶)"]!==undefined){
+    if(!r["時期"])r["時期"]=r["年代(構築・廃絶)"];
+    delete r["年代(構築・廃絶)"];
+  }
+  if(r["重複"]!==undefined){
+    if(r["重複"]&&!r["切り合いメモ"])r["切り合いメモ"]=r["重複"];
+    delete r["重複"];
+  }
+  if(!Array.isArray(r.cuts))r.cuts=[];
+  if(!Array.isArray(r.reviews))r.reviews=[];
+  return r;
+}
+
+// ═══════════════════════════════════════════════════
+// 未記入の判定・切り合いの集計
+// ═══════════════════════════════════════════════════
+function missingOf(rec){
+  const m=[];
+  INTERP_ITEMS.filter(it=>it.required).forEach(it=>{
+    if(!String(rec[it.key]??"").trim())m.push(`${it.label}`);
+    if(!String(rec[`${it.key}_根拠`]??"").trim())m.push(`${it.label}の根拠`);
+    if(!String(rec[`${it.key}_確度`]??"").trim())m.push(`${it.label}の確度`);
+  });
+  (rec.cuts||[]).forEach(c=>{
+    const nm=c.target||"相手未入力";
+    if(!c.target)m.push("切り合いの相手");
+    if(!c.relation)m.push(`${nm}との新旧`);
+    if(!c.basis)m.push(`${nm}との根拠`);
+    if(!c.certainty)m.push(`${nm}との確度`);
+  });
+  return m;
+}
+function cutSummary(rec){
+  return(rec.cuts||[]).filter(c=>c.target).map(c=>{
+    const rel=c.relation==="新"?"より新":c.relation==="旧"?"より古":"と新旧不明";
+    return`${c.target}${rel}${c.certainty==="推定"?"（推定）":""}`;
+  }).join("、");
+}
+function normName(s){return String(s??"").trim().toUpperCase().replace(/\s+/g,"")}
+// 他の遺構の記録のうち、この遺構を相手にしているもの
+function reverseCuts(rec){
+  const me=normName(featureName(rec));if(!me)return[];
+  const out=[];
+  st.items.forEach(o=>{
+    if(o.id===rec.id)return;
+    (o.cuts||[]).forEach(c=>{if(normName(c.target)===me)out.push({from:o,cut:c})});
+  });
+  return out;
+}
+const OPPOSITE={"新":"旧","旧":"新","不明":"不明"};
 
 // ═══════════════════════════════════════════════════
 // 旧形式（v1）からの移行
@@ -406,7 +551,7 @@ function convertLegacyRecords(oldRecords){
   const items=[],map={};
   for(const[tname,rows]of Object.entries(oldRecords||{})){
     let t=st.types.find(x=>x.name===tname);
-    if(!t){t={id:newTypeId(),prefix:"SX",name:tname};st.types.push(t)}
+    if(!t){t=ensureTypeIds([{prefix:"SX",name:tname}])[0];st.types.push(t)}
     for(const r of rows||[]){
       const rec={...r};
       rec.id=uuid();rec.typeId=t.id;
@@ -414,7 +559,7 @@ function convertLegacyRecords(oldRecords){
       rec["枝番"]=r["枝番"]??"";
       delete rec["遺構番号"];delete rec._rowId;
       map[`${tname}::${r._rowId}`]=rec.id;
-      items.push(rec);
+      items.push(normalizeRecord(rec));
     }
   }
   return{items,map};
@@ -456,6 +601,12 @@ async function loadAll(){
     if(hasData)await setMeta("records_v1_backup",legacy);
     await idbDel("meta","records");
   }
+  // 項目名の変更（年代→時期、重複→切り合いメモ）を反映
+  for(const it of items){
+    const before=JSON.stringify(it);
+    normalizeRecord(it);
+    if(JSON.stringify(it)!==before)await idbPut("items",it);
+  }
   await setMeta("types",st.types);
   st.items=items;
   const sn=await getMeta("siteName","");
@@ -484,6 +635,9 @@ function toggleSection(id){
   arr.classList.toggle("open",open);
 }
 function updateTabCount(){document.getElementById("tabCount").textContent=currentRows().length}
+function segHtml(field,options,cls=""){
+  return`<div class="seg ${cls}" data-seg="${esc(field)}">${options.map(o=>`<button type="button" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+}
 
 // ═══════════════════════════════════════════════════
 // Type tabs
@@ -518,7 +672,7 @@ function renderFormFields(){
     }
     basic.appendChild(div);
   });
-  ["番号","枝番"].forEach(n=>document.querySelector(`[data-field="${n}"]`).addEventListener("input",updateNamePreview));
+  ["番号","枝番"].forEach(n=>document.querySelector(`[data-field="${n}"]`).addEventListener("input",()=>{updateNamePreview();renderCutReverse()}));
 
   const status=document.getElementById("fieldStatus");status.innerHTML="";
   STATUS_FIELDS.forEach(name=>{
@@ -537,18 +691,153 @@ function renderFormFields(){
   });
 
   const notes=document.getElementById("fieldNotes");notes.innerHTML="";
-  FIELDS_NOTES.forEach(([name])=>{
+  FIELDS_NOTES.forEach(([name,,label])=>{
     const div=document.createElement("div");
     div.className="form-group full";
-    div.innerHTML=`<label>${esc(name)}</label><textarea data-field="${esc(name)}" placeholder="${esc(name)}を入力"></textarea>`;
+    div.innerHTML=`<label>${esc(label||name)}</label><textarea data-field="${esc(name)}" placeholder="${esc(label||name)}を入力"></textarea>`;
     notes.appendChild(div);
   });
+
+  // 解釈
+  const interp=document.getElementById("fieldInterp");interp.innerHTML="";
+  INTERP_ITEMS.forEach(it=>{
+    const card=document.createElement("div");
+    card.className="interp-card";
+    let judge="";
+    if(it.kind==="select"){
+      judge=`${segHtml(it.key,it.options,"req-field")}<input type="hidden" data-field="${esc(it.key)}">`;
+    }else if(it.kind==="chips"){
+      judge=`<div class="chips" data-chips="${esc(it.key)}"></div><input type="text" class="${it.required?"req-field":""}" data-field="${esc(it.key)}" placeholder="${esc(it.placeholder)}">`;
+    }else{
+      judge=`<input type="text" class="${it.required?"req-field":""}" data-field="${esc(it.key)}" placeholder="${esc(it.placeholder)}">`;
+    }
+    card.innerHTML=`
+      <h4>${esc(it.label)}</h4>
+      ${it.hint?`<div class="interp-hint">${esc(it.hint)}</div>`:""}
+      ${judge}
+      <label>根拠</label>
+      <textarea class="${it.required?"req-field":""}" data-field="${esc(it.key+"_根拠")}" placeholder="${esc(BASIS_PLACEHOLDER[it.key]||"")}"></textarea>
+      <label>確度</label>
+      ${segHtml(it.key+"_確度",CERTAINTY,it.required?"req-field":"")}<input type="hidden" data-field="${esc(it.key+"_確度")}">`;
+    interp.appendChild(card);
+  });
+  interp.querySelectorAll(".seg").forEach(wireSeg);
+  interp.addEventListener("input",refreshInterpState);
+  renderCharChips();
+}
+// 確度などの切替ボタン：押すとhiddenのdata-fieldに値を入れる。同じものをもう一度押すと解除
+function wireSeg(seg){
+  seg.querySelectorAll("button").forEach(b=>{
+    b.onclick=()=>{
+      const inp=document.querySelector(`input[type=hidden][data-field="${CSS.escape(seg.dataset.seg)}"]`);
+      inp.value=inp.value===b.dataset.v?"":b.dataset.v;
+      refreshSegs();refreshInterpState();st.dirty=true;
+    };
+  });
+}
+function refreshSegs(){
+  document.querySelectorAll("#fieldInterp .seg").forEach(seg=>{
+    const v=document.querySelector(`input[type=hidden][data-field="${CSS.escape(seg.dataset.seg)}"]`).value;
+    seg.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  });
+}
+function renderCharChips(){
+  const wrap=document.querySelector('[data-chips="性格"]');if(!wrap)return;
+  const opts=activeType()?.charOptions||[];
+  const cur=document.querySelector('[data-field="性格"]').value;
+  wrap.innerHTML=opts.map(o=>`<button type="button" class="chip${o===cur?" on":""}" data-v="${esc(o)}">${esc(o)}</button>`).join("");
+  wrap.querySelectorAll(".chip").forEach(c=>{
+    c.onclick=()=>{
+      const inp=document.querySelector('[data-field="性格"]');
+      inp.value=inp.value===c.dataset.v?"":c.dataset.v;
+      renderCharChips();refreshInterpState();st.dirty=true;
+    };
+  });
+}
+function refreshInterpState(){
+  // 必須欄の空欄に色、各見出しに未記入数
+  document.querySelectorAll("#fieldInterp .req-field").forEach(el=>{
+    const v=el.classList.contains("seg")
+      ?document.querySelector(`input[type=hidden][data-field="${CSS.escape(el.dataset.seg)}"]`).value
+      :el.value;
+    el.classList.toggle("need",!String(v).trim());
+  });
+  const rec=collectForm();
+  const m=missingOf(rec);
+  const cutMissing=m.filter(x=>/との|切り合いの相手/.test(x)).length;
+  document.getElementById("badge-sec-interp").textContent=(m.length-cutMissing)?`未記入 ${m.length-cutMissing}`:"";
+  document.getElementById("badge-sec-cuts").textContent=cutMissing?`未記入 ${cutMissing}`:"";
+  const chipsWrap=document.querySelector('[data-chips="性格"]');
+  if(chipsWrap){const cur=document.querySelector('[data-field="性格"]').value;chipsWrap.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.v===cur))}
 }
 function updateNamePreview(){
   const no=document.querySelector('[data-field="番号"]').value.trim();
   const br=document.querySelector('[data-field="枝番"]').value.trim();
   const t=activeType();
   document.getElementById("featureNamePreview").textContent=no?`→ ${t?t.prefix:""}${no}${br}`:"";
+}
+
+// ── 切り合い ──
+function allFeatureNames(){return[...new Set(st.items.map(featureName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja",{numeric:true}))}
+function renderCuts(){
+  const wrap=document.getElementById("cutRows");
+  const names=allFeatureNames();
+  wrap.innerHTML=`<datalist id="featureNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`+formCuts.map((c,i)=>`
+    <div class="row-card" data-i="${i}">
+      <button type="button" class="row-del" data-del="${i}">削除</button>
+      <div class="form-group"><label>相手の遺構</label><input type="text" list="featureNames" data-k="target" value="${esc(c.target)}" placeholder="例：SK5" class="${c.target?"":"need"}" autocapitalize="characters"></div>
+      <div class="form-group"><label>新旧</label><select data-k="relation" class="${c.relation?"":"need"}"><option value="">選択…</option>${CUT_RELATIONS.map(([v,l])=>`<option value="${v}"${c.relation===v?" selected":""}>${l}</option>`).join("")}</select></div>
+      <div class="form-group"><label>根拠</label><select data-k="basis" class="${c.basis?"":"need"}"><option value="">選択…</option>${CUT_BASES.map(v=>`<option${c.basis===v?" selected":""}>${v}</option>`).join("")}</select></div>
+      <div class="form-group"><label>確度</label><select data-k="certainty" class="${c.certainty?"":"need"}"><option value="">選択…</option>${CERTAINTY.map(v=>`<option${c.certainty===v?" selected":""}>${v}</option>`).join("")}</select></div>
+      <div class="form-group full"><label>根拠の補足</label><input type="text" data-k="note" value="${esc(c.note)}" placeholder="例：SA断面でSK5の覆土をSD3の3層が切る"></div>
+    </div>`).join("");
+  wrap.querySelectorAll(".row-card").forEach(card=>{
+    const i=Number(card.dataset.i);
+    card.querySelectorAll("[data-k]").forEach(el=>{
+      const ev=el.tagName==="SELECT"?"change":"input";
+      el.addEventListener(ev,()=>{
+        formCuts[i][el.dataset.k]=el.dataset.k==="target"?el.value.trim().toUpperCase():el.value;
+        if(el.dataset.k!=="note")el.classList.toggle("need",!el.value.trim());
+        st.dirty=true;refreshInterpState();renderCutReverse();
+      });
+    });
+  });
+  wrap.querySelectorAll("[data-del]").forEach(b=>{b.onclick=()=>{formCuts.splice(Number(b.dataset.del),1);st.dirty=true;renderCuts();renderCutReverse();refreshInterpState()}});
+}
+function renderCutReverse(){
+  const box=document.getElementById("cutReverse");
+  const rec=collectForm();
+  const rev=reverseCuts(rec);
+  if(!rev.length){box.innerHTML="";return}
+  const me=featureName(rec);
+  box.innerHTML=`<div class="reverse-box"><b>他の遺構の記録</b><br>`+rev.map(({from,cut})=>{
+    const fn=featureName(from);
+    const rel=cut.relation==="新"?`${fn} が ${me} より新しい`:cut.relation==="旧"?`${fn} が ${me} より古い`:`${fn} と ${me} は新旧不明`;
+    const mine=formCuts.find(c=>normName(c.target)===normName(fn));
+    let mark="";
+    if(!mine)mark=`<span class="ng">← こちらに未記録</span>`;
+    else if(mine.relation&&cut.relation&&mine.relation!==OPPOSITE[cut.relation])mark=`<span class="ng">← こちらの記録と食い違い</span>`;
+    else if(mine.relation)mark=`<span class="ok">✓ 整合</span>`;
+    return`${esc(rel)}（${esc(cut.basis||"根拠未記入")}・${esc(cut.certainty||"確度未記入")}） ${mark}`;
+  }).join("<br>")+`</div>`;
+}
+
+// ── 確認 ──
+function renderReviews(){
+  const wrap=document.getElementById("reviewRows");
+  wrap.innerHTML=formReviews.map((r,i)=>`
+    <div class="row-card" data-i="${i}">
+      <button type="button" class="row-del" data-del="${i}">削除</button>
+      <div class="form-group"><label>確認者</label><input type="text" data-k="by" value="${esc(r.by)}" placeholder="氏名"></div>
+      <div class="form-group"><label>確認日</label><input type="date" data-k="date" value="${esc(r.date)}"></div>
+      <div class="form-group full"><label>問い返し・指摘</label><textarea data-k="question" placeholder="例：SA断面の2層と3層の境界はどこで判断した？">${esc(r.question)}</textarea></div>
+      <div class="form-group full"><label>対応</label><textarea data-k="answer" placeholder="調査員の回答・修正した内容">${esc(r.answer)}</textarea></div>
+    </div>`).join("");
+  wrap.querySelectorAll(".row-card").forEach(card=>{
+    const i=Number(card.dataset.i);
+    card.querySelectorAll("[data-k]").forEach(el=>el.addEventListener("input",()=>{formReviews[i][el.dataset.k]=el.value;st.dirty=true}));
+  });
+  wrap.querySelectorAll("[data-del]").forEach(b=>{b.onclick=()=>{if(!confirm("この確認記録を削除しますか？"))return;formReviews.splice(Number(b.dataset.del),1);st.dirty=true;renderReviews()}});
 }
 
 function fillForm(record){
@@ -561,7 +850,10 @@ function fillForm(record){
   const pi=document.getElementById("panel-input");
   pi.dataset.recordId=record.id||"";
   pi.dataset.createdAt=record._createdAt||nowText();
-  updateNamePreview();
+  formCuts=structuredClone(record.cuts||[]);
+  formReviews=structuredClone(record.reviews||[]);
+  updateNamePreview();renderCharChips();refreshSegs();
+  renderCuts();renderReviews();renderCutReverse();refreshInterpState();
 }
 function loadForm(record,markDirty=true){
   fillForm(record);
@@ -579,6 +871,8 @@ function collectForm(){
     if(!el)return;
     obj[name]=kind==="bool"?!!el.checked:el.value.trim();
   });
+  obj.cuts=structuredClone(formCuts).filter(c=>c.target||c.relation||c.basis||c.note);
+  obj.reviews=structuredClone(formReviews).filter(r=>r.by||r.question||r.answer);
   return obj;
 }
 
@@ -741,7 +1035,6 @@ async function saveDrawing(){
   const p=dr.photo;
   if(!p.orig)p.orig=p.dataUrl;
   p.ann={strokes:dr.strokes};
-  // 一覧表示用の合成画像（元画像の解像度で作る）
   const c=document.createElement("canvas");
   c.width=dr.img.naturalWidth;c.height=dr.img.naturalHeight;
   const ctx=c.getContext("2d");
@@ -785,7 +1078,8 @@ async function saveCurrent(asNew=false){
     (st.photos[obj.id]||(st.photos[obj.id]=[])).push(stored);
   }
   pendingPhotos=[];
-  markSaved();renderAll();
+  const miss=missingOf(obj).length;
+  markSaved(miss?`保存しました（解釈・切り合いの未記入 ${miss}）`:"保存しました");renderAll();
   fillForm(structuredClone(obj));renderPhotoGrid();
   document.getElementById("formStatus").textContent=`保存済：${activeType()?.name||""} / ${labelOf(obj)}`;
 }
@@ -808,6 +1102,7 @@ async function duplicateSelected(){
   const row=st.selectedId?st.items.find(r=>r.id===st.selectedId):collectForm();
   if(!row)return;
   const copy=structuredClone(row);copy.id=uuid();copy._createdAt=nowText();copy._updatedAt=nowText();
+  copy.reviews=[];
   await idbPut("items",copy);st.items.push(copy);st.selectedId=copy.id;
   markSaved("複製しました（番号・枝番を確認してください）");renderAll();loadForm(structuredClone(copy),false);
 }
@@ -815,9 +1110,9 @@ async function duplicateSelected(){
 // ═══════════════════════════════════════════════════
 // Table
 // ═══════════════════════════════════════════════════
-const TABLE_COLS=["遺構名","位置","着手","断面","土注","SP観測","完掘","3D","検出面","性格","出土遺物","重複","備考"];
+const TABLE_COLS=["遺構名","位置","着手","断面","土注","SP観測","完掘","3D","検出面","性格","切り合い","解釈","出土遺物","備考"];
 const BOOL_COLS=new Set(STATUS_FIELDS);
-const MEMO_COLS=new Set(["出土遺物","形状等","土層","所見","付帯施設","遺物出土状況","備考"]);
+const MEMO_COLS=new Set(["出土遺物","形状等","土層","所見","付帯施設","遺物出土状況","備考","切り合い"]);
 function cmpFeature(a,b){
   const na=parseFloat(a["番号"]),nb=parseFloat(b["番号"]);
   const ea=isNaN(na),eb=isNaN(nb);
@@ -825,17 +1120,27 @@ function cmpFeature(a,b){
   if(!ea&&na!==nb)return na-nb;
   return String(a["枝番"]??"").localeCompare(String(b["枝番"]??""),"ja",{numeric:true});
 }
+function cellValue(row,col){
+  if(col==="切り合い")return cutSummary(row);
+  if(col==="解釈")return missingOf(row).length;
+  return row[col];
+}
 function visibleRows(){
   const rows=[...currentRows()].sort((a,b)=>{
+    if(st.sortField==="解釈"){const c=missingOf(a).length-missingOf(b).length;return st.sortDir==="asc"?c:-c}
     if(st.sortField&&st.sortField!=="遺構名"){
-      const c=String(a[st.sortField]??"").localeCompare(String(b[st.sortField]??""),"ja",{numeric:true});
+      const c=String(cellValue(a,st.sortField)??"").localeCompare(String(cellValue(b,st.sortField)??""),"ja",{numeric:true});
       return st.sortDir==="asc"?c:-c;
     }
     const c=cmpFeature(a,b);
     return st.sortField==="遺構名"&&st.sortDir==="desc"?-c:c;
   });
   const q=st.filter.trim().toLowerCase();
-  return q?rows.filter(r=>featureName(r).toLowerCase().includes(q)||Object.entries(r).some(([k,v])=>!k.startsWith("_")&&k!=="id"&&k!=="typeId"&&String(v??"").toLowerCase().includes(q))):rows;
+  if(!q)return rows;
+  return rows.filter(r=>{
+    const hay=[featureName(r),cutSummary(r),...Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&k!=="id"&&k!=="typeId"&&typeof v!=="object").map(([,v])=>v),...(r.reviews||[]).flatMap(x=>[x.by,x.question,x.answer])];
+    return hay.some(v=>String(v??"").toLowerCase().includes(q));
+  });
 }
 function openRow(id){
   st.selectedId=id;
@@ -858,7 +1163,15 @@ function renderTable(){
     const cnt=(st.photos[row.id]||[]).length;
     const tds=TABLE_COLS.map(col=>{
       if(col==="遺構名"){const n=featureName(row);return`<td style="font-weight:bold;white-space:nowrap">${n?esc(n):'<span style="color:#c0392b;font-weight:normal">番号未入力</span>'}</td>`}
-      const v=row[col];
+      if(col==="解釈"){
+        const m=missingOf(row);
+        return m.length?`<td title="${esc(m.join("、"))}"><span class="interp-ng">未記入 ${m.length}</span></td>`:`<td><span class="interp-ok">✓</span></td>`;
+      }
+      if(col==="性格"){
+        const v=row["性格"]||"";const c=row["性格_確度"];
+        return`<td>${esc(v)}${v&&c&&c!=="確実"?`<span style="font-size:11px;color:#888">（${esc(c)}）</span>`:""}</td>`;
+      }
+      const v=cellValue(row,col);
       if(BOOL_COLS.has(col)){
         const dateVal=row[`${col}_日付`]||"";
         return`<td style="text-align:center"><span class="${v?"bool-ok":"bool-no"}">${v?"○":"－"}</span>${dateVal?`<br><span style="font-size:10px;color:#666">${esc(dateVal)}</span>`:""}</td>`;
@@ -886,11 +1199,13 @@ function renderTable(){
 // Master（種別設定）
 //   編集は下書き(masterDraft)に対して行い、「設定を保存」で確定する
 // ═══════════════════════════════════════════════════
+function splitOpts(s){return String(s||"").split(/[、,，\n]/).map(x=>x.trim()).filter(Boolean)}
 function syncDraftFromDom(){
   document.querySelectorAll(".master-item").forEach(item=>{
     const t=masterDraft.find(x=>x.id===item.dataset.id);if(!t)return;
     t.prefix=item.querySelector('[data-f="prefix"]').value.trim();
     t.name=item.querySelector('[data-f="name"]').value.trim();
+    t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);
   });
 }
 function renderMasterList(){
@@ -903,6 +1218,7 @@ function renderMasterList(){
       <input class="nm"  value="${esc(t.name)}"   placeholder="種別名" data-f="name">
       <span style="font-size:12px;color:#888;white-space:nowrap">${n}件</span>
       <button class="btn btn-red" style="padding:4px 8px;font-size:12px" data-del="${esc(t.id)}">削除</button>
+      <input class="type-opts" data-f="opts" value="${esc((t.charOptions||[]).join("、"))}" placeholder="性格の候補（「、」で区切る）例：区画溝、排水溝">
     </div>`}).join("");
   list.querySelectorAll("[data-del]").forEach(btn=>{
     btn.onclick=()=>{
@@ -953,7 +1269,7 @@ function importJson(file){
       let items;
       if(Array.isArray(p.records)){
         st.types=ensureTypeIds(p.types||st.types);
-        items=p.records.filter(x=>x&&x.id);
+        items=p.records.filter(x=>x&&x.id).map(normalizeRecord);
       }else{
         st.types=ensureTypeIds(p.types||DEFAULT_TYPES);
         items=convertLegacyRecords(p.records).items;
@@ -972,10 +1288,14 @@ function importJson(file){
 }
 function exportCsv(){
   const af=allFields(),rows=visibleRows();
-  const hdr=["遺構名",...af.map(f=>f[0]),"作成日時","更新日時","ID"];
+  const hdr=["遺構名",...af.map(f=>f[0]),"切り合い","確認記録","未記入","作成日時","更新日時","ID"];
   const esc2=v=>{const s=String(v??"");return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const lines=[hdr.map(esc2).join(",")];
-  rows.forEach(row=>lines.push([featureName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(",")));
+  rows.forEach(row=>{
+    const cuts=(row.cuts||[]).filter(c=>c.target).map(c=>`${c.target}:${c.relation||"?"}/${c.basis||"?"}/${c.certainty||"?"}${c.note?"/"+c.note:""}`).join("; ");
+    const revs=(row.reviews||[]).map(x=>`${x.date||""} ${x.by||""}：${x.question||""} → ${x.answer||""}`).join(" | ");
+    lines.push([featureName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),cuts,revs,missingOf(row).join("、"),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(","));
+  });
   download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`${activeType()?.name||""}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`);
 }
 
@@ -990,6 +1310,8 @@ document.getElementById("resetBtn").onclick     =()=>{const row=st.selectedId?st
 document.getElementById("delBtn").onclick       =deleteSelected;
 document.getElementById("dupBtn").onclick       =duplicateSelected;
 document.getElementById("addBtn").onclick       =()=>{st.selectedId=null;loadForm(defaultRecord(),false);switchTab("input")};
+document.getElementById("addCutBtn").onclick    =()=>{formCuts.push({id:uuid(),target:"",relation:"",basis:"",certainty:"",note:""});st.dirty=true;renderCuts();refreshInterpState();document.querySelector("#cutRows .row-card:last-child [data-k=target]")?.focus()};
+document.getElementById("addReviewBtn").onclick =()=>{formReviews.push({id:uuid(),by:"",date:todayText(),question:"",answer:""});st.dirty=true;renderReviews()};
 document.getElementById("exportJsonBtn").onclick=exportJson;
 document.getElementById("importJsonBtn").onclick=()=>document.getElementById("jsonFileInput").click();
 document.getElementById("exportCsvBtn").onclick =exportCsv;
@@ -1002,10 +1324,13 @@ document.getElementById("photoAddArea").ondragover=e=>e.preventDefault();
 document.getElementById("photoAddArea").ondrop=e=>{e.preventDefault();handlePhotoFiles([...e.dataTransfer.files])};
 document.getElementById("lbClose").onclick=()=>document.getElementById("lightbox").classList.remove("open");
 document.getElementById("lightbox").onclick=e=>{if(e.target===document.getElementById("lightbox"))document.getElementById("lightbox").classList.remove("open")};
-document.getElementById("addTypeBtn").onclick=()=>{syncDraftFromDom();masterDraft.push({id:newTypeId(),prefix:"SX",name:"新種別"});renderMasterList()};
+document.getElementById("addTypeBtn").onclick=()=>{syncDraftFromDom();masterDraft.push({id:newTypeId(),prefix:"SX",name:"新種別",charOptions:[]});renderMasterList()};
 document.getElementById("saveMasterBtn").onclick=saveMaster;
 document.getElementById("siteNameInput").addEventListener("change",async e=>{await setMeta("siteName",e.target.value)});
 document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true});
+// ヘッダーの高さに合わせてタブの固定位置を調整（ヘッダーが2段になるとタブが隠れていた）
+function fixTabsTop(){document.querySelector(".tabs").style.top=document.querySelector("header").offsetHeight+"px"}
+window.addEventListener("resize",fixTabsTop);fixTabsTop();
 window.addEventListener("beforeunload",e=>{if(!st.dirty)return;e.preventDefault();e.returnValue=""});
 
 // ═══════════════════════════════════════════════════
