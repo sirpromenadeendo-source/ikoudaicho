@@ -2,7 +2,15 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+<meta name="theme-color" content="#2c5f8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="遺構台帳">
 <title>遺構管理台帳</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -175,12 +183,15 @@ tr.selected td{background:#ddeeff}
 .type-opts{width:100%;margin-top:6px;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:12px}
 .hidden{display:none!important}
 .sep{border:none;border-top:1px solid #e0e8f0;margin:10px 0}
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
+<script src="common.js"></script>
 
 <header>
-  <h1>🏛 遺構管理台帳</h1>
+  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.1</span></h1>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
     <div class="header-btns">
       <button class="btn btn-white" id="exportJsonBtn">JSON保存</button>
@@ -581,7 +592,7 @@ async function relinkLegacyPhotos(map){
 // Persist / Load
 // ═══════════════════════════════════════════════════
 function markSaved(msg="保存しました"){
-  st.dirty=false;
+  st.dirty=false;setMeta("draft",null).catch(()=>{});
   document.getElementById("autoSaveStatus").textContent="保存済："+nowText();
   showToast(msg);
 }
@@ -837,7 +848,7 @@ function renderReviews(){
     const i=Number(card.dataset.i);
     card.querySelectorAll("[data-k]").forEach(el=>el.addEventListener("input",()=>{formReviews[i][el.dataset.k]=el.value;st.dirty=true}));
   });
-  wrap.querySelectorAll("[data-del]").forEach(b=>{b.onclick=()=>{if(!confirm("この確認記録を削除しますか？"))return;formReviews.splice(Number(b.dataset.del),1);st.dirty=true;renderReviews()}});
+  wrap.querySelectorAll("[data-del]").forEach(b=>{b.onclick=async()=>{if(!(await UI.confirm("この確認記録を削除しますか？",{okText:"削除",danger:true})))return;formReviews.splice(Number(b.dataset.del),1);st.dirty=true;renderReviews()}});
 }
 
 function fillForm(record){
@@ -906,7 +917,7 @@ function renderPhotoGrid(){
       const it=list[Number(btn.dataset.i)];if(!it)return;
       if(it.pend){pendingPhotos.splice(pendingPhotos.indexOf(it.p),1)}
       else{
-        if(!confirm("この写真を削除しますか？"))return;
+        if(!(await UI.confirm("この写真を削除しますか？",{okText:"削除",danger:true})))return;
         await idbDel("photos",it.p.id);
         st.photos[st.selectedId]=(st.photos[st.selectedId]||[]).filter(x=>x.id!==it.p.id);
       }
@@ -1064,9 +1075,9 @@ async function saveCurrent(asNew=false){
   const obj=collectForm();
   if(asNew||!obj.id){obj.id=uuid();obj._createdAt=nowText()}
   if(!String(obj["番号"]).trim()){
-    if(!confirm("番号が入っていません。このまま保存しますか？"))return;
+    if(!(await UI.confirm("番号が入っていません。このまま保存しますか？",{okText:"保存する"})))return;
   }else if(findDuplicate(obj)){
-    if(!confirm(`${featureName(obj)} はすでに登録されています。重複したまま保存しますか？`))return;
+    if(!(await UI.confirm(`${featureName(obj)} はすでに登録されています。重複したまま保存しますか？`,{okText:"保存する"})))return;
   }
   await idbPut("items",obj);
   const idx=st.items.findIndex(r=>r.id===obj.id);
@@ -1085,7 +1096,7 @@ async function saveCurrent(asNew=false){
 }
 async function deleteRecord(id){
   const row=st.items.find(r=>r.id===id);if(!row)return false;
-  if(!confirm(`削除しますか？\n${typeById(row.typeId)?.name||""} / ${labelOf(row)}`))return false;
+  if(!(await UI.confirm(`削除しますか？\n${typeById(row.typeId)?.name||""} / ${labelOf(row)}`,{okText:"削除",danger:true})))return false;
   for(const p of(st.photos[id]||[]))await idbDel("photos",p.id);
   delete st.photos[id];
   await idbDel("items",id);
@@ -1221,11 +1232,11 @@ function renderMasterList(){
       <input class="type-opts" data-f="opts" value="${esc((t.charOptions||[]).join("、"))}" placeholder="性格の候補（「、」で区切る）例：区画溝、排水溝">
     </div>`}).join("");
   list.querySelectorAll("[data-del]").forEach(btn=>{
-    btn.onclick=()=>{
+    btn.onclick=async()=>{
       syncDraftFromDom();
       const t=masterDraft.find(x=>x.id===btn.dataset.del);if(!t)return;
       const n=st.items.filter(r=>r.typeId===t.id).length;
-      if(n>0&&!confirm(`「${t.name}」の${n}件のデータも削除されます（「設定を保存」で確定）。続けますか？`))return;
+      if(n>0&&!(await UI.confirm(`「${t.name}」の${n}件のデータも削除されます（「設定を保存」で確定）。続けますか？`,{okText:"続ける",danger:true})))return;
       masterDraft=masterDraft.filter(x=>x.id!==t.id);renderMasterList();
     };
   });
@@ -1264,7 +1275,7 @@ function importJson(file){
     let p;
     try{p=JSON.parse(r.result)}catch{alert("JSONの読み込みに失敗しました");return}
     if(!p||!p.records){alert("遺構台帳のJSONではありません");return}
-    if(!confirm("今の台帳のデータを、このJSONの内容で置き換えます。よろしいですか？"))return;
+    if(!(await UI.confirm("今の台帳のデータを、このJSONの内容で置き換えます。よろしいですか？",{okText:"置き換える"})))return;
     try{
       let items;
       if(Array.isArray(p.records)){
@@ -1331,7 +1342,28 @@ document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=tr
 // ヘッダーの高さに合わせてタブの固定位置を調整（ヘッダーが2段になるとタブが隠れていた）
 function fixTabsTop(){document.querySelector(".tabs").style.top=document.querySelector("header").offsetHeight+"px"}
 window.addEventListener("resize",fixTabsTop);fixTabsTop();
-window.addEventListener("beforeunload",e=>{if(!st.dirty)return;e.preventDefault();e.returnValue=""});
+// 保存していない入力は、アプリを閉じる・切り替えるときに下書きとして端末に残し、次に開いたときに戻せるようにする。
+// （以前はページを離れるときにブラウザの「移動しますか」の確認を出していた）
+async function saveDraft(){
+  try{
+    if(!st.dirty){await setMeta("draft",null);return}
+    await setMeta("draft",{savedAt:nowText(),activeTypeId:st.activeTypeId,selectedId:st.selectedId,form:collectForm(),pendingPhotos});
+  }catch(e){console.warn("下書きの保存に失敗",e)}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
+window.addEventListener("pagehide",()=>{saveDraft()});
+async function restoreDraft(){
+  const d=await getMeta("draft",null);if(!d||!d.form)return;
+  const type=typeById(d.activeTypeId);
+  const label=`${type?.name||""} / ${labelOf(d.form)||"（番号なし）"}`;
+  if(await UI.confirm(`前回、保存せずに閉じた入力が残っています（${d.savedAt}）。\n${label}\n\n入力画面に戻しますか？`,{okText:"戻す",cancelText:"捨てる"})){
+    if(type)st.activeTypeId=type.id;
+    st.selectedId=d.selectedId&&st.items.some(r=>r.id===d.selectedId)?d.selectedId:null;
+    renderAll();loadForm(d.form,true);
+    pendingPhotos=d.pendingPhotos||[];renderPhotoGrid();
+    switchTab("input");
+  }else{await setMeta("draft",null)}
+}
 
 // ═══════════════════════════════════════════════════
 // Boot
@@ -1344,6 +1376,21 @@ window.addEventListener("beforeunload",e=>{if(!st.dirty)return;e.preventDefault(
   loadForm(defaultRecord(),false);
   document.getElementById("autoSaveStatus").textContent=st.items.length?"IndexedDBに保存済":"自動保存：未保存";
   if(migrated)showToast(`旧形式のデータ${migrated}件を新しい形式に移しました`,4000);
+  await restoreDraft();
+})();
+
+// Androidの「戻る」で、開いている手書き・写真拡大の画面だけを閉じる（アプリから抜けない）
+(function(){
+  const CLOSERS={drawModal:()=>closeDrawModal(),lightbox:()=>document.getElementById("lightbox").classList.remove("open")};
+  const stack=[];let ignore=0,byBack=false;
+  window.addEventListener("popstate",()=>{if(ignore>0){ignore--;return}const id=stack.pop();if(!id)return;byBack=true;try{CLOSERS[id]()}catch(e){}byBack=false});
+  Object.keys(CLOSERS).forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;let was=el.classList.contains("open");
+    new MutationObserver(()=>{const now=el.classList.contains("open");if(now===was)return;was=now;
+      if(now){stack.push(id);try{history.pushState({ikModal:id},"")}catch(e){}}
+      else if(!byBack){const i=stack.lastIndexOf(id);if(i>=0){stack.splice(i,1);ignore++;history.back()}}
+    }).observe(el,{attributes:true,attributeFilter:["class"]});
+  });
 })();
 </script>
 </body>
