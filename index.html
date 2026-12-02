@@ -236,7 +236,7 @@ tr.selected td{background:#ddeeff}
   <div class="type-tabs" id="typeTabsList"></div>
   <div class="action-bar">
     <span class="count-badge" id="listCount">0件</span>
-    <input type="search" class="search-box" id="searchInput" placeholder="遺構番号・性格・遺物・備考などで絞り込み…">
+    <input type="search" class="search-box" id="searchInput" placeholder="遺構名・性格・遺物・備考などで絞り込み…">
     <button class="btn btn-white" id="addBtn" style="border:1px solid #ccc">＋ 新規追加</button>
     <button class="btn btn-white" id="clearSearch" style="border:1px solid #ccc">✕ クリア</button>
   </div>
@@ -273,7 +273,7 @@ tr.selected td{background:#ddeeff}
     <label>🎨 <input type="color" id="drawColor" value="#e74c3c"></label>
     <label>太さ <input type="range" id="drawSize" min="2" max="40" value="6" style="width:70px"></label>
     <button class="btn btn-white" onclick="setDrawMode('pen')"    id="btnPen"    style="padding:5px 10px;font-size:13px">✏️ ペン</button>
-    <button class="btn btn-gray"  onclick="setDrawMode('eraser')" id="btnEraser" style="padding:5px 10px;font-size:13px">🧹 消しゴム</button>
+    <button class="btn btn-gray"  onclick="setDrawMode('eraser')" id="btnEraser" style="padding:5px 10px;font-size:13px">🧹 線を消す</button>
     <button class="btn btn-gray"  onclick="undoDraw()"  style="padding:5px 10px;font-size:13px">↩ 戻す</button>
     <button class="btn btn-red"   onclick="clearDraw()" style="padding:5px 10px;font-size:13px">🗑 全消去</button>
   </div>
@@ -293,17 +293,22 @@ tr.selected td{background:#ddeeff}
 <script>
 // ═══════════════════════════════════════════════════
 // IndexedDB
+//   v1: meta.records に {種別名:[行]} を丸ごと保存、写真は rowKey "種別名::連番"
+//   v2: items ストアに1件ずつ保存（固有ID）、写真は recordId で紐づけ
 // ═══════════════════════════════════════════════════
-const DB_NAME="arch-ledger-v2",DB_VER=1;
+const DB_NAME="arch-ledger-v2",DB_VER=2;
 let db;
 function openDB(){
   return new Promise((res,rej)=>{
     const r=indexedDB.open(DB_NAME,DB_VER);
     r.onupgradeneeded=e=>{
       const d=e.target.result;
-      if(!d.objectStoreNames.contains("records")) d.createObjectStore("records",{keyPath:"_rowId",autoIncrement:true});
-      if(!d.objectStoreNames.contains("photos"))  d.createObjectStore("photos",{keyPath:"id",autoIncrement:true});
-      if(!d.objectStoreNames.contains("meta"))    d.createObjectStore("meta",{keyPath:"key"});
+      if(!d.objectStoreNames.contains("photos")) d.createObjectStore("photos",{keyPath:"id",autoIncrement:true});
+      if(!d.objectStoreNames.contains("meta"))   d.createObjectStore("meta",{keyPath:"key"});
+      if(!d.objectStoreNames.contains("items")){
+        const s=d.createObjectStore("items",{keyPath:"id"});
+        s.createIndex("typeId","typeId",{unique:false});
+      }
     };
     r.onsuccess=e=>{db=e.target.result;res(db)};
     r.onerror=()=>rej(r.error);
@@ -313,8 +318,15 @@ function idbGet(s,k){return new Promise((res,rej)=>{const r=db.transaction(s,"re
 function idbPut(s,v){return new Promise((res,rej)=>{const r=db.transaction(s,"readwrite").objectStore(s).put(v);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function idbDel(s,k){return new Promise((res,rej)=>{const r=db.transaction(s,"readwrite").objectStore(s).delete(k);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function idbAll(s){return new Promise((res,rej)=>{const r=db.transaction(s,"readonly").objectStore(s).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function idbClear(s){return new Promise((res,rej)=>{const r=db.transaction(s,"readwrite").objectStore(s).clear();r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 async function getMeta(k,def){const r=await idbGet("meta",k);return r?r.value:def}
 async function setMeta(k,v){await idbPut("meta",{key:k,value:v})}
+
+function uuid(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  return"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)});
+}
+function newTypeId(){return"t_"+uuid().replace(/-/g,"").slice(0,10)}
 
 // ═══════════════════════════════════════════════════
 // Schema
@@ -328,13 +340,12 @@ const DEFAULT_TYPES=[
 ];
 
 // 調査状況の順番（着手→断面→土注→SP観測→完掘→3D）
-const STATUS_FIELDS=[
-  "着手","断面","土注","SP観測","完掘","3D"
-];
+const STATUS_FIELDS=["着手","断面","土注","SP観測","完掘","3D"];
 
-// 基本情報フィールド（出土遺物を含む）
+// 基本情報フィールド
 const FIELDS_BASIC=[
-  ["遺構番号","select_num"],   // 1～100のselect
+  ["番号","number"],
+  ["枝番","branch"],
   ["位置","text"],
   ["検出面","text"],
   ["性格","text"],
@@ -343,7 +354,7 @@ const FIELDS_BASIC=[
   ["標高","text"],
   ["年代(構築・廃絶)","text"],
   ["重複","text"],
-  ["出土遺物","textarea"],     // 基本情報に移動
+  ["出土遺物","textarea"],
 ];
 
 // 記録・所見フィールド
@@ -356,7 +367,6 @@ const FIELDS_NOTES=[
   ["備考","textarea"],
 ];
 
-// 全フィールド（保存・収集用）
 function allFields(){
   const a=[...FIELDS_BASIC];
   STATUS_FIELDS.forEach(n=>a.push([n,"bool"],[`${n}_日付`,"date"]));
@@ -367,38 +377,93 @@ function allFields(){
 // ═══════════════════════════════════════════════════
 // State
 // ═══════════════════════════════════════════════════
-let st={types:[],activeType:"",records:{},photos:{},selectedId:null,dirty:false,filter:"",sortField:null,sortDir:"asc"};
+// items: 全種別のレコード（1件ずつ固有ID）。typeId で種別と結ぶので、種別名を変えてもデータは離れない
+let st={types:[],activeTypeId:"",items:[],photos:{},selectedId:null,dirty:false,filter:"",sortField:null,sortDir:"asc"};
 let pendingPhotos=[];
-function rowKey(type,id){return`${type}::${id}`}
-function currentRows(){return st.records[st.activeType]||[]}
-function nextId(type=st.activeType){return(st.records[type]||[]).reduce((m,r)=>Math.max(m,Number(r._rowId||0)),0)+1}
+let masterDraft=[];
+function typeById(id){return st.types.find(t=>t.id===id)}
+function activeType(){return typeById(st.activeTypeId)}
+function currentRows(){return st.items.filter(r=>r.typeId===st.activeTypeId)}
 function nowText(){const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
-function defaultRecord(type=st.activeType){
-  const o={_rowId:nextId(type),_createdAt:nowText(),_updatedAt:nowText()};
+function featureName(rec){
+  const t=typeById(rec.typeId);
+  const no=String(rec["番号"]??"").trim();
+  if(!no)return"";
+  return`${t?t.prefix:""}${no}${String(rec["枝番"]??"").trim()}`;
+}
+function labelOf(rec){return featureName(rec)||"番号未入力"}
+function defaultRecord(){
+  const o={id:null,typeId:st.activeTypeId,_createdAt:nowText(),_updatedAt:nowText()};
   allFields().forEach(([n,k])=>o[n]=k==="bool"?false:"");
   return o;
 }
+function ensureTypeIds(types){return(types||[]).map(t=>t.id?t:{...t,id:newTypeId()})}
 
 // ═══════════════════════════════════════════════════
-// Persist
+// 旧形式（v1）からの移行
 // ═══════════════════════════════════════════════════
-async function persist(){
-  await setMeta("types",st.types);
-  await setMeta("records",st.records);
+function convertLegacyRecords(oldRecords){
+  const items=[],map={};
+  for(const[tname,rows]of Object.entries(oldRecords||{})){
+    let t=st.types.find(x=>x.name===tname);
+    if(!t){t={id:newTypeId(),prefix:"SX",name:tname};st.types.push(t)}
+    for(const r of rows||[]){
+      const rec={...r};
+      rec.id=uuid();rec.typeId=t.id;
+      rec["番号"]=r["遺構番号"]??"";
+      rec["枝番"]=r["枝番"]??"";
+      delete rec["遺構番号"];delete rec._rowId;
+      map[`${tname}::${r._rowId}`]=rec.id;
+      items.push(rec);
+    }
+  }
+  return{items,map};
+}
+async function relinkLegacyPhotos(map){
+  for(const p of await idbAll("photos")){
+    if(p.recordId||!p.rowKey)continue;
+    const nid=map[p.rowKey];
+    if(!nid)continue;
+    p.recordId=nid;
+    if(!p.orig)p.orig=p.dataUrl;
+    if(!p.ann)p.ann={strokes:[]};
+    delete p.rowKey;
+    await idbPut("photos",p);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Persist / Load
+// ═══════════════════════════════════════════════════
+function markSaved(msg="保存しました"){
   st.dirty=false;
   document.getElementById("autoSaveStatus").textContent="保存済："+nowText();
-  showToast("保存しました");
+  showToast(msg);
 }
 async function loadAll(){
-  st.types  =await getMeta("types",DEFAULT_TYPES);
-  st.records=await getMeta("records",{});
-  const sn  =await getMeta("siteName","");
+  st.types=ensureTypeIds(await getMeta("types",DEFAULT_TYPES));
+  let items=await idbAll("items");
+  const legacy=await getMeta("records",null);
+  let migrated=0;
+  if(legacy){
+    const hasData=Object.values(legacy).some(a=>a&&a.length);
+    if(hasData&&!items.length){
+      const{items:conv,map}=convertLegacyRecords(legacy);
+      for(const it of conv)await idbPut("items",it);
+      await relinkLegacyPhotos(map);
+      items=conv;migrated=conv.length;
+    }
+    if(hasData)await setMeta("records_v1_backup",legacy);
+    await idbDel("meta","records");
+  }
+  await setMeta("types",st.types);
+  st.items=items;
+  const sn=await getMeta("siteName","");
   if(sn)document.getElementById("siteNameInput").value=sn;
-  st.types.forEach(t=>{if(!st.records[t.name])st.records[t.name]=[]});
-  if(st.types.length)st.activeType=st.types[0].name;
-  const ap=await idbAll("photos");
+  if(st.types.length)st.activeTypeId=st.types[0].id;
   st.photos={};
-  ap.forEach(p=>{if(!st.photos[p.rowKey])st.photos[p.rowKey]=[];st.photos[p.rowKey].push(p)});
+  (await idbAll("photos")).forEach(p=>{if(!p.recordId)return;(st.photos[p.recordId]||(st.photos[p.recordId]=[])).push(p)});
+  return migrated;
 }
 
 // ═══════════════════════════════════════════════════
@@ -411,6 +476,7 @@ function switchTab(id){
   document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
   document.getElementById("panel-"+id).classList.add("active");
   if(id==="list")renderTable();
+  if(id==="master"){masterDraft=structuredClone(st.types);renderMasterList()}
 }
 function toggleSection(id){
   const body=document.getElementById(id),arr=document.getElementById("arr-"+id);
@@ -426,9 +492,9 @@ function renderTypeTabs(cid){
   const wrap=document.getElementById(cid);wrap.innerHTML="";
   st.types.forEach(t=>{
     const btn=document.createElement("button");
-    btn.className="type-tab"+(t.name===st.activeType?" active":"");
+    btn.className="type-tab"+(t.id===st.activeTypeId?" active":"");
     btn.textContent=`${t.name}（${t.prefix}）`;
-    btn.onclick=()=>{st.activeType=t.name;st.selectedId=null;st.sortField=null;renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();loadForm(defaultRecord(),false);updateTabCount()};
+    btn.onclick=()=>{st.activeTypeId=t.id;st.selectedId=null;st.sortField=null;renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();loadForm(defaultRecord(),false);updateTabCount()};
     wrap.appendChild(btn);
   });
 }
@@ -437,15 +503,14 @@ function renderTypeTabs(cid){
 // Form rendering
 // ═══════════════════════════════════════════════════
 function renderFormFields(){
-  // 基本情報
   const basic=document.getElementById("fieldBasic");basic.innerHTML="";
   FIELDS_BASIC.forEach(([name,kind])=>{
     const div=document.createElement("div");
-    const isFull=kind==="textarea";
-    div.className="form-group"+(isFull?" full":"");
-    if(kind==="select_num"){
-      const opts=Array.from({length:100},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("");
-      div.innerHTML=`<label>${esc(name)}</label><select data-field="${esc(name)}"><option value="">選択…</option>${opts}</select>`;
+    div.className="form-group"+(kind==="textarea"?" full":"");
+    if(kind==="number"){
+      div.innerHTML=`<label>${esc(name)} <span id="featureNamePreview" style="color:#2c5f8a;font-weight:bold;margin-left:6px"></span></label><input type="number" inputmode="numeric" min="1" step="1" data-field="${esc(name)}" placeholder="例：12">`;
+    }else if(kind==="branch"){
+      div.innerHTML=`<label>${esc(name)}</label><input type="text" data-field="${esc(name)}" placeholder="例：a（なければ空欄）" maxlength="8" autocapitalize="off">`;
     }else if(kind==="textarea"){
       div.innerHTML=`<label>${esc(name)}</label><textarea data-field="${esc(name)}" placeholder="${esc(name)}を入力"></textarea>`;
     }else{
@@ -453,11 +518,10 @@ function renderFormFields(){
     }
     basic.appendChild(div);
   });
+  ["番号","枝番"].forEach(n=>document.querySelector(`[data-field="${n}"]`).addEventListener("input",updateNamePreview));
 
-  // 調査状況（着手・断面・土注・SP観測・完掘・3D）各行にチェック＋日付
   const status=document.getElementById("fieldStatus");status.innerHTML="";
   STATUS_FIELDS.forEach(name=>{
-    const dateField=`${name}_日付`;
     const row=document.createElement("div");
     row.className="status-row";
     row.innerHTML=`
@@ -467,12 +531,11 @@ function renderFormFields(){
       </label>
       <div class="date-wrap">
         <label>実施日</label>
-        <input type="date" data-field="${esc(dateField)}">
+        <input type="date" data-field="${esc(name+"_日付")}">
       </div>`;
     status.appendChild(row);
   });
 
-  // 記録・所見
   const notes=document.getElementById("fieldNotes");notes.innerHTML="";
   FIELDS_NOTES.forEach(([name])=>{
     const div=document.createElement("div");
@@ -481,31 +544,36 @@ function renderFormFields(){
     notes.appendChild(div);
   });
 }
+function updateNamePreview(){
+  const no=document.querySelector('[data-field="番号"]').value.trim();
+  const br=document.querySelector('[data-field="枝番"]').value.trim();
+  const t=activeType();
+  document.getElementById("featureNamePreview").textContent=no?`→ ${t?t.prefix:""}${no}${br}`:"";
+}
 
 function fillForm(record){
   allFields().forEach(([name,kind])=>{
     const el=document.querySelector(`[data-field="${CSS.escape(name)}"]`);
     if(!el)return;
-    if(kind==="bool") el.checked=!!record[name];
+    if(kind==="bool")el.checked=!!record[name];
     else el.value=record[name]??"";
   });
-  document.getElementById("panel-input").dataset.rowId=record._rowId||"";
-  document.getElementById("panel-input").dataset.createdAt=record._createdAt||nowText();
+  const pi=document.getElementById("panel-input");
+  pi.dataset.recordId=record.id||"";
+  pi.dataset.createdAt=record._createdAt||nowText();
+  updateNamePreview();
 }
-
 function loadForm(record,markDirty=true){
   fillForm(record);
-  const rk=st.selectedId?rowKey(st.activeType,st.selectedId):"__new__";
   pendingPhotos=[];
-  renderPhotoGrid(rk);
+  renderPhotoGrid();
   document.getElementById("formStatus").textContent=
-    st.selectedId?`編集中：${st.activeType} / ${record["遺構番号"]||"管理ID "+st.selectedId}`:"新規入力モード";
+    st.selectedId?`編集中：${activeType()?.name||""} / ${labelOf(record)}`:"新規入力モード";
   if(markDirty)st.dirty=true;
 }
-
 function collectForm(){
   const pi=document.getElementById("panel-input");
-  const obj={_rowId:Number(pi.dataset.rowId||nextId()),_createdAt:pi.dataset.createdAt||nowText(),_updatedAt:nowText()};
+  const obj={id:pi.dataset.recordId||null,typeId:st.activeTypeId,_createdAt:pi.dataset.createdAt||nowText(),_updatedAt:nowText()};
   allFields().forEach(([name,kind])=>{
     const el=document.querySelector(`[data-field="${CSS.escape(name)}"]`);
     if(!el)return;
@@ -516,168 +584,268 @@ function collectForm(){
 
 // ═══════════════════════════════════════════════════
 // Photo
+//   写真は元画像(orig)と手書きの線(ann.strokes)を別々に持つ。
+//   dataUrl は一覧表示用に線を重ねた画像（元画像は上書きしない）
 // ═══════════════════════════════════════════════════
-function renderPhotoGrid(rk){
-  const all=[...(st.photos[rk]||[]),...pendingPhotos];
+const PHOTO_MAX=3200;
+function photoList(){
+  const saved=st.selectedId?(st.photos[st.selectedId]||[]):[];
+  return[...saved.map(p=>({p,pend:false})),...pendingPhotos.map(p=>({p,pend:true}))];
+}
+function renderPhotoGrid(){
+  const list=photoList();
   const grid=document.getElementById("photoGrid");
-  grid.innerHTML=all.map((p,i)=>`
+  grid.innerHTML=list.map(({p},i)=>`
     <div class="photo-card">
-      <img src="${p.dataUrl}" alt="${esc(p.caption||"")}" data-li="${i}">
+      <img src="${p.dataUrl}" alt="${esc(p.caption||"")}" data-i="${i}">
       ${p.caption?`<div class="photo-caption">${esc(p.caption)}</div>`:""}
-      <button class="photo-edit-btn" data-idx="${i}" data-pend="${p.id==null?"1":"0"}" data-id="${p.id??""}">✏</button>
-      <button class="photo-del"      data-idx="${i}" data-pend="${p.id==null?"1":"0"}" data-id="${p.id??""}">✕</button>
+      <button class="photo-edit-btn" data-i="${i}">✏</button>
+      <button class="photo-del" data-i="${i}">✕</button>
     </div>`).join("");
-  grid.querySelectorAll("img[data-li]").forEach(img=>{img.onclick=()=>openLightbox(img.src)});
+  grid.querySelectorAll("img[data-i]").forEach(img=>{img.onclick=()=>openLightbox(img.src)});
   grid.querySelectorAll(".photo-edit-btn").forEach(btn=>{
-    btn.onclick=e=>{
-      e.stopPropagation();
-      const idx=Number(btn.dataset.idx),isPend=btn.dataset.pend==="1",dbId=Number(btn.dataset.id);
-      const p=isPend?pendingPhotos[idx-(st.photos[rk]||[]).length]:(st.photos[rk]||[]).find(x=>x.id===dbId);
-      if(p)openDrawModal(rk,p,isPend?null:dbId);
-    };
+    btn.onclick=e=>{e.stopPropagation();const it=list[Number(btn.dataset.i)];if(it)openDrawModal(it.p,it.pend)};
   });
   grid.querySelectorAll(".photo-del").forEach(btn=>{
     btn.onclick=async e=>{
       e.stopPropagation();
-      const idx=Number(btn.dataset.idx),isPend=btn.dataset.pend==="1",dbId=Number(btn.dataset.id);
-      if(isPend){pendingPhotos.splice(idx-(st.photos[rk]||[]).length,1)}
-      else{await idbDel("photos",dbId);st.photos[rk]=(st.photos[rk]||[]).filter(p=>p.id!==dbId)}
-      renderPhotoGrid(rk);
+      const it=list[Number(btn.dataset.i)];if(!it)return;
+      if(it.pend){pendingPhotos.splice(pendingPhotos.indexOf(it.p),1)}
+      else{
+        if(!confirm("この写真を削除しますか？"))return;
+        await idbDel("photos",it.p.id);
+        st.photos[st.selectedId]=(st.photos[st.selectedId]||[]).filter(x=>x.id!==it.p.id);
+      }
+      renderPhotoGrid();
     };
   });
+}
+function loadImage(src){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=src})}
+async function fileToDataUrl(f){
+  const url=URL.createObjectURL(f);
+  try{
+    const img=await loadImage(url);
+    const k=Math.min(1,PHOTO_MAX/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement("canvas");
+    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg",0.9);
+  }finally{URL.revokeObjectURL(url)}
 }
 async function handlePhotoFiles(files){
   for(const f of files){
     if(!f.type.startsWith("image/"))continue;
-    const dataUrl=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)});
-    pendingPhotos.push({dataUrl,caption:f.name.replace(/\.[^.]+$/,""),id:null});
+    const dataUrl=await fileToDataUrl(f);
+    pendingPhotos.push({orig:dataUrl,ann:{strokes:[]},dataUrl,caption:f.name.replace(/\.[^.]+$/,""),id:null});
   }
-  const rk=st.selectedId?rowKey(st.activeType,st.selectedId):"__new__";
-  renderPhotoGrid(rk);st.dirty=true;
+  renderPhotoGrid();st.dirty=true;
 }
 function openLightbox(src){document.getElementById("lbImg").src=src;document.getElementById("lightbox").classList.add("open")}
 
 // ═══════════════════════════════════════════════════
-// 手書き
+// 手書き（線はベクターで保存。元写真には焼き込まない）
 // ═══════════════════════════════════════════════════
-let drawCtx=null,drawCanvas=null,isDrawing=false,drawMode="pen",drawHistory=[],drawTargetRk=null,drawTargetId=null,drawTargetIsPend=false,drawTargetPendIdx=-1;
-
-function initCanvas(imgSrc){
-  drawCanvas=document.getElementById("drawCanvas");
-  drawCtx=drawCanvas.getContext("2d");
-  const img=new Image();
-  img.onload=()=>{
-    const maxW=window.innerWidth,maxH=window.innerHeight-120;
-    const scale=Math.min(maxW/img.width,maxH/img.height,1);
-    drawCanvas.width=img.width*scale;drawCanvas.height=img.height*scale;
-    drawCtx.drawImage(img,0,0,drawCanvas.width,drawCanvas.height);
-    drawHistory=[drawCtx.getImageData(0,0,drawCanvas.width,drawCanvas.height)];
-  };
-  img.src=imgSrc;
+const dr={photo:null,pend:false,img:null,k:1,strokes:[],hist:[],cur:null,mode:"pen",erasedInGesture:false,pointerId:null};
+function drawStrokes(ctx,strokes,k){
+  ctx.lineCap="round";ctx.lineJoin="round";
+  for(const s of strokes){
+    if(!s.pts.length)continue;
+    ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=s.size*k;
+    if(s.pts.length===1){ctx.beginPath();ctx.arc(s.pts[0][0]*k,s.pts[0][1]*k,s.size*k/2,0,Math.PI*2);ctx.fill();continue}
+    ctx.beginPath();ctx.moveTo(s.pts[0][0]*k,s.pts[0][1]*k);
+    for(let i=1;i<s.pts.length;i++)ctx.lineTo(s.pts[i][0]*k,s.pts[i][1]*k);
+    ctx.stroke();
+  }
 }
-function openDrawModal(rk,photoObj,dbId){
-  drawTargetRk=rk;drawTargetId=dbId;
-  drawTargetIsPend=dbId===null;
-  if(drawTargetIsPend){drawTargetPendIdx=pendingPhotos.indexOf(photoObj)}
+function redrawCanvas(){
+  const c=document.getElementById("drawCanvas"),ctx=c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.drawImage(dr.img,0,0,c.width,c.height);
+  drawStrokes(ctx,dr.cur?[...dr.strokes,dr.cur]:dr.strokes,dr.k);
+}
+async function openDrawModal(photo,pend){
+  dr.photo=photo;dr.pend=pend;
+  dr.img=await loadImage(photo.orig||photo.dataUrl);
+  dr.strokes=structuredClone(photo.ann?.strokes||[]);
+  dr.hist=[];dr.cur=null;
   document.getElementById("drawModal").classList.add("open");
-  setDrawMode("pen");initCanvas(photoObj.dataUrl);setupDrawEvents();
+  const c=document.getElementById("drawCanvas");
+  const maxW=window.innerWidth,maxH=window.innerHeight-120;
+  dr.k=Math.min(maxW/dr.img.naturalWidth,maxH/dr.img.naturalHeight,1);
+  c.width=Math.round(dr.img.naturalWidth*dr.k);c.height=Math.round(dr.img.naturalHeight*dr.k);
+  setDrawMode("pen");redrawCanvas();
 }
-function closeDrawModal(){document.getElementById("drawModal").classList.remove("open");removeDrawEvents()}
+function closeDrawModal(){document.getElementById("drawModal").classList.remove("open");dr.cur=null}
 function setDrawMode(mode){
-  drawMode=mode;
-  document.getElementById("btnPen").className   =mode==="pen"    ?"btn btn-blue":"btn btn-gray";
-  document.getElementById("btnEraser").className=mode==="eraser" ?"btn btn-blue":"btn btn-gray";
+  dr.mode=mode;
+  document.getElementById("btnPen").className   =mode==="pen"   ?"btn btn-blue":"btn btn-gray";
+  document.getElementById("btnEraser").className=mode==="eraser"?"btn btn-blue":"btn btn-gray";
   document.getElementById("btnPen").style.cssText="padding:5px 10px;font-size:13px";
   document.getElementById("btnEraser").style.cssText="padding:5px 10px;font-size:13px";
 }
-function undoDraw(){if(drawHistory.length<=1)return;drawHistory.pop();drawCtx.putImageData(drawHistory[drawHistory.length-1],0,0)}
-function clearDraw(){if(drawHistory.length>0){drawCtx.putImageData(drawHistory[0],0,0);drawHistory=[drawHistory[0]]}}
-function getPos(e,canvas){
-  const rect=canvas.getBoundingClientRect(),sx=canvas.width/rect.width,sy=canvas.height/rect.height;
-  const src=e.touches?e.touches[0]:e;
-  return{x:(src.clientX-rect.left)*sx,y:(src.clientY-rect.top)*sy};
+function pushHist(){dr.hist.push(structuredClone(dr.strokes));if(dr.hist.length>100)dr.hist.shift()}
+function undoDraw(){if(!dr.hist.length)return;dr.strokes=dr.hist.pop();redrawCanvas()}
+function clearDraw(){if(!dr.strokes.length)return;pushHist();dr.strokes=[];redrawCanvas()}
+function imgPos(e){
+  const c=document.getElementById("drawCanvas"),r=c.getBoundingClientRect();
+  return[(e.clientX-r.left)*(c.width/r.width)/dr.k,(e.clientY-r.top)*(c.height/r.height)/dr.k];
 }
-function onDrawStart(e){e.preventDefault();isDrawing=true;const pos=getPos(e,drawCanvas);drawCtx.beginPath();drawCtx.moveTo(pos.x,pos.y)}
-function onDrawMove(e){
-  e.preventDefault();if(!isDrawing)return;
-  const pos=getPos(e,drawCanvas),size=parseInt(document.getElementById("drawSize").value),color=document.getElementById("drawColor").value;
-  if(drawMode==="eraser"){drawCtx.globalCompositeOperation="destination-out";drawCtx.lineWidth=size*3;drawCtx.strokeStyle="rgba(0,0,0,1)"}
-  else{drawCtx.globalCompositeOperation="source-over";drawCtx.lineWidth=size;drawCtx.strokeStyle=color}
-  drawCtx.lineCap="round";drawCtx.lineJoin="round";drawCtx.lineTo(pos.x,pos.y);drawCtx.stroke();
+function distToSeg(p,a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;
+  let t=l2?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2:0;t=Math.max(0,Math.min(1,t));
+  return Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy));
 }
-function onDrawEnd(e){if(!isDrawing)return;isDrawing=false;drawCtx.globalCompositeOperation="source-over";drawHistory.push(drawCtx.getImageData(0,0,drawCanvas.width,drawCanvas.height))}
-function setupDrawEvents(){const c=document.getElementById("drawCanvas");c.addEventListener("mousedown",onDrawStart);c.addEventListener("mousemove",onDrawMove);c.addEventListener("mouseup",onDrawEnd);c.addEventListener("touchstart",onDrawStart,{passive:false});c.addEventListener("touchmove",onDrawMove,{passive:false});c.addEventListener("touchend",onDrawEnd)}
-function removeDrawEvents(){const c=document.getElementById("drawCanvas");c.removeEventListener("mousedown",onDrawStart);c.removeEventListener("mousemove",onDrawMove);c.removeEventListener("mouseup",onDrawEnd);c.removeEventListener("touchstart",onDrawStart);c.removeEventListener("touchmove",onDrawMove);c.removeEventListener("touchend",onDrawEnd)}
-async function saveDrawing(){
-  const newDataUrl=document.getElementById("drawCanvas").toDataURL("image/jpeg",0.85);
-  const rk=drawTargetRk;
-  if(drawTargetIsPend){
-    pendingPhotos[drawTargetPendIdx].dataUrl=newDataUrl;
-  }else{
-    const arr=st.photos[rk]||[];
-    const p=arr.find(x=>x.id===drawTargetId);
-    if(p){p.dataUrl=newDataUrl;await idbPut("photos",p)}
+function eraseAt(p){
+  const r=Math.max(12/dr.k,Number(document.getElementById("drawSize").value)/dr.k);
+  const keep=dr.strokes.filter(s=>{
+    const lim=r+s.size/2;
+    if(s.pts.length===1)return Math.hypot(p[0]-s.pts[0][0],p[1]-s.pts[0][1])>lim;
+    for(let i=1;i<s.pts.length;i++)if(distToSeg(p,s.pts[i-1],s.pts[i])<=lim)return false;
+    return true;
+  });
+  if(keep.length!==dr.strokes.length){
+    if(!dr.erasedInGesture){pushHist();dr.erasedInGesture=true}
+    dr.strokes=keep;redrawCanvas();
   }
-  closeDrawModal();renderPhotoGrid(rk);st.dirty=true;showToast("手書き注記を保存しました");
 }
+function onDrawDown(e){
+  if(dr.pointerId!==null)return;
+  e.preventDefault();
+  dr.pointerId=e.pointerId;
+  e.target.setPointerCapture?.(e.pointerId);
+  const p=imgPos(e);
+  if(dr.mode==="eraser"){dr.erasedInGesture=false;eraseAt(p);return}
+  dr.cur={color:document.getElementById("drawColor").value,size:Number(document.getElementById("drawSize").value)/dr.k,pts:[p]};
+  redrawCanvas();
+}
+function onDrawMove(e){
+  if(e.pointerId!==dr.pointerId)return;
+  e.preventDefault();
+  const p=imgPos(e);
+  if(dr.mode==="eraser"){eraseAt(p);return}
+  if(!dr.cur)return;
+  const last=dr.cur.pts[dr.cur.pts.length-1];
+  if(Math.hypot(p[0]-last[0],p[1]-last[1])*dr.k<1.5)return;
+  dr.cur.pts.push(p);redrawCanvas();
+}
+function onDrawUp(e){
+  if(e.pointerId!==dr.pointerId)return;
+  dr.pointerId=null;
+  if(dr.mode==="pen"&&dr.cur){
+    pushHist();
+    dr.cur.pts=dr.cur.pts.map(([x,y])=>[Math.round(x*10)/10,Math.round(y*10)/10]);
+    dr.strokes.push(dr.cur);dr.cur=null;redrawCanvas();
+  }
+}
+async function saveDrawing(){
+  const p=dr.photo;
+  if(!p.orig)p.orig=p.dataUrl;
+  p.ann={strokes:dr.strokes};
+  // 一覧表示用の合成画像（元画像の解像度で作る）
+  const c=document.createElement("canvas");
+  c.width=dr.img.naturalWidth;c.height=dr.img.naturalHeight;
+  const ctx=c.getContext("2d");
+  ctx.drawImage(dr.img,0,0);drawStrokes(ctx,dr.strokes,1);
+  p.dataUrl=c.toDataURL("image/jpeg",0.85);
+  if(!dr.pend)await idbPut("photos",p);
+  closeDrawModal();renderPhotoGrid();st.dirty=true;
+  showToast(dr.pend?"手書き注記を付けました（レコード保存で確定）":"手書き注記を保存しました");
+}
+(()=>{
+  const c=document.getElementById("drawCanvas");
+  c.addEventListener("pointerdown",onDrawDown);
+  c.addEventListener("pointermove",onDrawMove);
+  c.addEventListener("pointerup",onDrawUp);
+  c.addEventListener("pointercancel",e=>{if(e.pointerId===dr.pointerId){dr.pointerId=null;dr.cur=null;redrawCanvas()}});
+})();
 
 // ═══════════════════════════════════════════════════
 // Save / Delete / Duplicate
 // ═══════════════════════════════════════════════════
-async function saveCurrent(replaceSelected=true){
-  const rows=currentRows(),obj=collectForm();
-  const idx=rows.findIndex(r=>r._rowId===obj._rowId);
-  if(replaceSelected&&idx>=0){rows[idx]=obj;st.selectedId=obj._rowId}
-  else{obj._rowId=nextId();rows.push(obj);st.selectedId=obj._rowId}
-  const rk=rowKey(st.activeType,st.selectedId);
+function findDuplicate(obj){
+  const no=String(obj["番号"]??"").trim();if(!no)return null;
+  const br=String(obj["枝番"]??"").trim();
+  return st.items.find(r=>r.id!==obj.id&&r.typeId===obj.typeId&&String(r["番号"]??"").trim()===no&&String(r["枝番"]??"").trim()===br)||null;
+}
+async function saveCurrent(asNew=false){
+  const obj=collectForm();
+  if(asNew||!obj.id){obj.id=uuid();obj._createdAt=nowText()}
+  if(!String(obj["番号"]).trim()){
+    if(!confirm("番号が入っていません。このまま保存しますか？"))return;
+  }else if(findDuplicate(obj)){
+    if(!confirm(`${featureName(obj)} はすでに登録されています。重複したまま保存しますか？`))return;
+  }
+  await idbPut("items",obj);
+  const idx=st.items.findIndex(r=>r.id===obj.id);
+  if(idx>=0)st.items[idx]=obj;else st.items.push(obj);
+  st.selectedId=obj.id;
   for(const p of pendingPhotos){
-    const stored={rowKey:rk,dataUrl:p.dataUrl,caption:p.caption};
-    const newId=await idbPut("photos",stored);stored.id=newId;
-    if(!st.photos[rk])st.photos[rk]=[];st.photos[rk].push(stored);
+    const stored={recordId:obj.id,orig:p.orig,ann:p.ann,dataUrl:p.dataUrl,caption:p.caption};
+    stored.id=await idbPut("photos",stored);
+    (st.photos[obj.id]||(st.photos[obj.id]=[])).push(stored);
   }
   pendingPhotos=[];
-  await persist();renderAll();
-  fillForm(structuredClone(obj));renderPhotoGrid(rk);
-  document.getElementById("formStatus").textContent=`保存済：${st.activeType} / ${obj["遺構番号"]||"管理ID "+st.selectedId}`;
+  markSaved();renderAll();
+  fillForm(structuredClone(obj));renderPhotoGrid();
+  document.getElementById("formStatus").textContent=`保存済：${activeType()?.name||""} / ${labelOf(obj)}`;
+}
+async function deleteRecord(id){
+  const row=st.items.find(r=>r.id===id);if(!row)return false;
+  if(!confirm(`削除しますか？\n${typeById(row.typeId)?.name||""} / ${labelOf(row)}`))return false;
+  for(const p of(st.photos[id]||[]))await idbDel("photos",p.id);
+  delete st.photos[id];
+  await idbDel("items",id);
+  st.items=st.items.filter(r=>r.id!==id);
+  return true;
 }
 async function deleteSelected(){
   if(!st.selectedId)return;
-  const rows=currentRows(),idx=rows.findIndex(r=>r._rowId===st.selectedId);
-  if(idx<0)return;
-  const row=rows[idx],label=row["遺構番号"]||`管理ID ${row._rowId}`;
-  if(!confirm(`削除しますか？\n${st.activeType} / ${label}`))return;
-  const rk=rowKey(st.activeType,st.selectedId);
-  for(const p of(st.photos[rk]||[]))await idbDel("photos",p.id);
-  delete st.photos[rk];rows.splice(idx,1);st.selectedId=null;
-  await persist();renderAll();loadForm(defaultRecord(),false);
+  if(!await deleteRecord(st.selectedId))return;
+  st.selectedId=null;
+  markSaved("削除しました");renderAll();loadForm(defaultRecord(),false);
 }
 async function duplicateSelected(){
-  const row=st.selectedId?currentRows().find(r=>r._rowId===st.selectedId):collectForm();
+  const row=st.selectedId?st.items.find(r=>r.id===st.selectedId):collectForm();
   if(!row)return;
-  const copy=structuredClone(row);copy._rowId=nextId();copy._createdAt=nowText();copy._updatedAt=nowText();
-  currentRows().push(copy);st.selectedId=copy._rowId;
-  await persist();renderAll();loadForm(structuredClone(copy),false);
+  const copy=structuredClone(row);copy.id=uuid();copy._createdAt=nowText();copy._updatedAt=nowText();
+  await idbPut("items",copy);st.items.push(copy);st.selectedId=copy.id;
+  markSaved("複製しました（番号・枝番を確認してください）");renderAll();loadForm(structuredClone(copy),false);
 }
 
 // ═══════════════════════════════════════════════════
 // Table
 // ═══════════════════════════════════════════════════
-const TABLE_COLS=["遺構番号","位置","着手","断面","土注","SP観測","完掘","3D","検出面","性格","出土遺物","重複","備考"];
+const TABLE_COLS=["遺構名","位置","着手","断面","土注","SP観測","完掘","3D","検出面","性格","出土遺物","重複","備考"];
 const BOOL_COLS=new Set(STATUS_FIELDS);
-
+const MEMO_COLS=new Set(["出土遺物","形状等","土層","所見","付帯施設","遺物出土状況","備考"]);
+function cmpFeature(a,b){
+  const na=parseFloat(a["番号"]),nb=parseFloat(b["番号"]);
+  const ea=isNaN(na),eb=isNaN(nb);
+  if(ea!==eb)return ea?1:-1;
+  if(!ea&&na!==nb)return na-nb;
+  return String(a["枝番"]??"").localeCompare(String(b["枝番"]??""),"ja",{numeric:true});
+}
 function visibleRows(){
   const rows=[...currentRows()].sort((a,b)=>{
-    if(st.sortField){const va=a[st.sortField]??"",vb=b[st.sortField]??"";const c=String(va).localeCompare(String(vb),"ja");return st.sortDir==="asc"?c:-c}
-    return(a._rowId||0)-(b._rowId||0);
+    if(st.sortField&&st.sortField!=="遺構名"){
+      const c=String(a[st.sortField]??"").localeCompare(String(b[st.sortField]??""),"ja",{numeric:true});
+      return st.sortDir==="asc"?c:-c;
+    }
+    const c=cmpFeature(a,b);
+    return st.sortField==="遺構名"&&st.sortDir==="desc"?-c:c;
   });
   const q=st.filter.trim().toLowerCase();
-  return q?rows.filter(r=>Object.entries(r).some(([k,v])=>!String(k).startsWith("_")&&String(v??"").toLowerCase().includes(q))):rows;
+  return q?rows.filter(r=>featureName(r).toLowerCase().includes(q)||Object.entries(r).some(([k,v])=>!k.startsWith("_")&&k!=="id"&&k!=="typeId"&&String(v??"").toLowerCase().includes(q))):rows;
 }
-
+function openRow(id){
+  st.selectedId=id;
+  const row=st.items.find(r=>r.id===id);
+  if(row){loadForm(structuredClone(row),false);switchTab("input");renderTable()}
+}
 function renderTable(){
   const head=document.getElementById("tableHead"),body=document.getElementById("tableBody");
-  const ths=["#","写真",...TABLE_COLS].map((col,i)=>{
-    if(i<2)return`<th>${esc(col)}</th>`;
+  const ths=["写真",...TABLE_COLS].map((col,i)=>{
+    if(i<1)return`<th>${esc(col)}</th>`;
     const sc=st.sortField===col?" sort-"+st.sortDir:"";
     return`<th class="${sc}" data-col="${esc(col)}">${esc(col)}</th>`;
   }).join("");
@@ -685,87 +853,140 @@ function renderTable(){
   head.querySelectorAll("th[data-col]").forEach(th=>{th.onclick=()=>{st.sortField===th.dataset.col?st.sortDir=st.sortDir==="asc"?"desc":"asc":(st.sortField=th.dataset.col,st.sortDir="asc");renderTable()}});
   const rows=visibleRows();
   document.getElementById("listCount").textContent=`${rows.length}件 / 全${currentRows().length}件`;
-  if(!rows.length){body.innerHTML=`<tr><td colspan="${TABLE_COLS.length+4}" style="padding:24px;text-align:center;color:#aaa">データがありません</td></tr>`;return}
+  if(!rows.length){body.innerHTML=`<tr><td colspan="${TABLE_COLS.length+2}" style="padding:24px;text-align:center;color:#aaa">データがありません</td></tr>`;return}
   body.innerHTML=rows.map(row=>{
-    const rk=rowKey(st.activeType,row._rowId),cnt=(st.photos[rk]||[]).length;
+    const cnt=(st.photos[row.id]||[]).length;
     const tds=TABLE_COLS.map(col=>{
+      if(col==="遺構名"){const n=featureName(row);return`<td style="font-weight:bold;white-space:nowrap">${n?esc(n):'<span style="color:#c0392b;font-weight:normal">番号未入力</span>'}</td>`}
       const v=row[col];
       if(BOOL_COLS.has(col)){
         const dateVal=row[`${col}_日付`]||"";
-        return`<td style="text-align:center"><span class="${v?"bool-ok":"bool-no"}">${v?"○":"－"}</span>${dateVal?`<br><span style="font-size:10px;color:#666">${esc(dateVal)}</span>`:""}`;
+        return`<td style="text-align:center"><span class="${v?"bool-ok":"bool-no"}">${v?"○":"－"}</span>${dateVal?`<br><span style="font-size:10px;color:#666">${esc(dateVal)}</span>`:""}</td>`;
       }
-      const isMemo=["出土遺物","形状等","土層","所見","付帯施設","遺物出土状況","備考"].includes(col);
-      return`<td class="${isMemo?"memo-cell":""}">${esc(v??"")}</td>`;
+      return`<td class="${MEMO_COLS.has(col)?"memo-cell":""}">${esc(v??"")}</td>`;
     }).join("");
-    return`<tr class="${st.selectedId===row._rowId?"selected":""}" data-id="${row._rowId}">
-      <td style="color:#888;font-size:12px;font-weight:bold">${row._rowId}</td>
+    return`<tr class="${st.selectedId===row.id?"selected":""}" data-id="${esc(row.id)}">
       <td>${cnt?`<span class="photo-cnt">📷 ${cnt}</span>`:`<span style="color:#ccc">－</span>`}</td>
       ${tds}
-      <td><button class="edit-btn" data-id="${row._rowId}">編集</button> <button class="del-btn" data-id="${row._rowId}">削除</button></td>
+      <td><button class="edit-btn" data-id="${esc(row.id)}">編集</button> <button class="del-btn" data-id="${esc(row.id)}">削除</button></td>
     </tr>`;
   }).join("");
-  body.querySelectorAll(".edit-btn").forEach(btn=>{btn.onclick=e=>{e.stopPropagation();const id=Number(btn.dataset.id);st.selectedId=id;const row=currentRows().find(r=>r._rowId===id);if(row){loadForm(structuredClone(row),false);switchTab("input");renderTable()}}});
-  body.querySelectorAll(".del-btn").forEach(btn=>{btn.onclick=async e=>{e.stopPropagation();st.selectedId=Number(btn.dataset.id);await deleteSelected()}});
-  body.querySelectorAll("tr[data-id]").forEach(tr=>{tr.onclick=()=>{const id=Number(tr.dataset.id);if(st.selectedId===id)return;st.selectedId=id;const row=currentRows().find(r=>r._rowId===id);if(row){loadForm(structuredClone(row),false);switchTab("input");renderTable()}}});
+  body.querySelectorAll(".edit-btn").forEach(btn=>{btn.onclick=e=>{e.stopPropagation();openRow(btn.dataset.id)}});
+  body.querySelectorAll(".del-btn").forEach(btn=>{btn.onclick=async e=>{
+    e.stopPropagation();
+    const id=btn.dataset.id;
+    if(!await deleteRecord(id))return;
+    if(st.selectedId===id){st.selectedId=null;loadForm(defaultRecord(),false)}
+    markSaved("削除しました");renderAll();
+  }});
+  body.querySelectorAll("tr[data-id]").forEach(tr=>{tr.onclick=()=>{if(st.selectedId!==tr.dataset.id)openRow(tr.dataset.id)}});
 }
 
 // ═══════════════════════════════════════════════════
-// Master
+// Master（種別設定）
+//   編集は下書き(masterDraft)に対して行い、「設定を保存」で確定する
 // ═══════════════════════════════════════════════════
+function syncDraftFromDom(){
+  document.querySelectorAll(".master-item").forEach(item=>{
+    const t=masterDraft.find(x=>x.id===item.dataset.id);if(!t)return;
+    t.prefix=item.querySelector('[data-f="prefix"]').value.trim();
+    t.name=item.querySelector('[data-f="name"]').value.trim();
+  });
+}
 function renderMasterList(){
   const list=document.getElementById("masterList");
-  list.innerHTML=st.types.map((t,i)=>`
-    <div class="master-item" data-idx="${i}">
+  list.innerHTML=masterDraft.map(t=>{
+    const n=st.items.filter(r=>r.typeId===t.id).length;
+    return`<div class="master-item" data-id="${esc(t.id)}">
       <span class="drag-handle">⠿</span>
       <input class="pfx" value="${esc(t.prefix)}" placeholder="SI" data-f="prefix">
       <input class="nm"  value="${esc(t.name)}"   placeholder="種別名" data-f="name">
-      <button class="btn btn-red" style="padding:4px 8px;font-size:12px" data-del="${i}">削除</button>
-    </div>`).join("");
+      <span style="font-size:12px;color:#888;white-space:nowrap">${n}件</span>
+      <button class="btn btn-red" style="padding:4px 8px;font-size:12px" data-del="${esc(t.id)}">削除</button>
+    </div>`}).join("");
   list.querySelectorAll("[data-del]").forEach(btn=>{
-    btn.onclick=()=>{const idx=Number(btn.dataset.del),t=st.types[idx];if((st.records[t.name]||[]).length>0&&!confirm(`「${t.name}」のデータが全て削除されます。続けますか？`))return;delete st.records[t.name];st.types.splice(idx,1);renderMasterList()};
+    btn.onclick=()=>{
+      syncDraftFromDom();
+      const t=masterDraft.find(x=>x.id===btn.dataset.del);if(!t)return;
+      const n=st.items.filter(r=>r.typeId===t.id).length;
+      if(n>0&&!confirm(`「${t.name}」の${n}件のデータも削除されます（「設定を保存」で確定）。続けますか？`))return;
+      masterDraft=masterDraft.filter(x=>x.id!==t.id);renderMasterList();
+    };
   });
 }
-function collectMaster(){
-  return[...document.querySelectorAll(".master-item")].map(item=>({prefix:item.querySelector('[data-f="prefix"]').value.trim(),name:item.querySelector('[data-f="name"]').value.trim()})).filter(t=>t.prefix&&t.name);
+async function saveMaster(){
+  syncDraftFromDom();
+  const t=masterDraft.filter(x=>x.prefix&&x.name);
+  if(!t.length){alert("種別を1つ以上設定してください");return}
+  const removed=st.types.filter(o=>!t.find(n=>n.id===o.id));
+  for(const r of removed){
+    for(const row of st.items.filter(x=>x.typeId===r.id)){
+      for(const p of(st.photos[row.id]||[]))await idbDel("photos",p.id);
+      delete st.photos[row.id];
+      await idbDel("items",row.id);
+    }
+    st.items=st.items.filter(x=>x.typeId!==r.id);
+  }
+  st.types=structuredClone(t);
+  await setMeta("types",st.types);
+  if(!typeById(st.activeTypeId))st.activeTypeId=st.types[0].id;
+  st.selectedId=null;
+  markSaved("種別設定を保存しました");renderAll();loadForm(defaultRecord(),false);switchTab("input");
 }
 
 // ═══════════════════════════════════════════════════
 // Import / Export
 // ═══════════════════════════════════════════════════
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function exportJson(){
-  const blob=new Blob([JSON.stringify({types:st.types,records:st.records,siteName:document.getElementById("siteNameInput").value},null,2)],{type:"application/json"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`遺構台帳_${nowText().replace(/[: ]/g,"-")}.json`;a.click();URL.revokeObjectURL(a.href);
+  const data={format:"ikoudaicho/2",exportedAt:nowText(),siteName:document.getElementById("siteNameInput").value,types:st.types,records:st.items};
+  download(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),`遺構台帳_${nowText().replace(/[: ]/g,"-")}.json`);
 }
 function importJson(file){
   const r=new FileReader();
   r.onload=async()=>{
+    let p;
+    try{p=JSON.parse(r.result)}catch{alert("JSONの読み込みに失敗しました");return}
+    if(!p||!p.records){alert("遺構台帳のJSONではありません");return}
+    if(!confirm("今の台帳のデータを、このJSONの内容で置き換えます。よろしいですか？"))return;
     try{
-      const p=JSON.parse(r.result);
-      if(p.types)st.types=p.types;if(p.records)st.records=p.records;if(p.siteName)document.getElementById("siteNameInput").value=p.siteName;
-      st.types.forEach(t=>{if(!st.records[t.name])st.records[t.name]=[]});
-      if(!st.types.find(t=>t.name===st.activeType))st.activeType=st.types[0]?.name||"";
-      st.selectedId=null;await persist();renderAll();loadForm(defaultRecord(),false);showToast("JSONを読み込みました");
-    }catch{alert("JSONの読み込みに失敗しました")}
-  };r.readAsText(file,"utf-8");
+      let items;
+      if(Array.isArray(p.records)){
+        st.types=ensureTypeIds(p.types||st.types);
+        items=p.records.filter(x=>x&&x.id);
+      }else{
+        st.types=ensureTypeIds(p.types||DEFAULT_TYPES);
+        items=convertLegacyRecords(p.records).items;
+      }
+      await idbClear("items");
+      for(const it of items)await idbPut("items",it);
+      st.items=items;
+      await setMeta("types",st.types);
+      if(p.siteName){document.getElementById("siteNameInput").value=p.siteName;await setMeta("siteName",p.siteName)}
+      if(!typeById(st.activeTypeId))st.activeTypeId=st.types[0]?.id||"";
+      st.selectedId=null;
+      markSaved("JSONを読み込みました");renderAll();loadForm(defaultRecord(),false);
+    }catch(err){console.error(err);alert("JSONの読み込み中にエラーが起きました")}
+  };
+  r.readAsText(file,"utf-8");
 }
 function exportCsv(){
-  const af=allFields(),rows=visibleRows().sort((a,b)=>(a._rowId||0)-(b._rowId||0));
-  const hdr=["管理ID",...af.map(f=>f[0]),"作成日時","更新日時"];
+  const af=allFields(),rows=visibleRows();
+  const hdr=["遺構名",...af.map(f=>f[0]),"作成日時","更新日時","ID"];
   const esc2=v=>{const s=String(v??"");return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const lines=[hdr.map(esc2).join(",")];
-  rows.forEach(row=>lines.push([row._rowId,...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),row._createdAt??"",row._updatedAt??""].map(esc2).join(",")));
-  const blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8;"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${st.activeType}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`;a.click();URL.revokeObjectURL(a.href);
+  rows.forEach(row=>lines.push([featureName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(",")));
+  download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`${activeType()?.name||""}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`);
 }
 
-function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();updateTabCount();renderMasterList()}
+function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();updateTabCount();masterDraft=structuredClone(st.types);renderMasterList()}
 
 // ═══════════════════════════════════════════════════
 // Wire up
 // ═══════════════════════════════════════════════════
-document.getElementById("saveBtn").onclick      =()=>saveCurrent(true);
-document.getElementById("newFromFormBtn").onclick=()=>saveCurrent(false);
-document.getElementById("resetBtn").onclick     =()=>{const row=st.selectedId?currentRows().find(r=>r._rowId===st.selectedId):null;loadForm(row?structuredClone(row):defaultRecord(),false);st.dirty=false};
+document.getElementById("saveBtn").onclick      =()=>saveCurrent(false);
+document.getElementById("newFromFormBtn").onclick=()=>saveCurrent(true);
+document.getElementById("resetBtn").onclick     =()=>{const row=st.selectedId?st.items.find(r=>r.id===st.selectedId):null;loadForm(row?structuredClone(row):defaultRecord(),false);st.dirty=false};
 document.getElementById("delBtn").onclick       =deleteSelected;
 document.getElementById("dupBtn").onclick       =duplicateSelected;
 document.getElementById("addBtn").onclick       =()=>{st.selectedId=null;loadForm(defaultRecord(),false);switchTab("input")};
@@ -781,26 +1002,23 @@ document.getElementById("photoAddArea").ondragover=e=>e.preventDefault();
 document.getElementById("photoAddArea").ondrop=e=>{e.preventDefault();handlePhotoFiles([...e.dataTransfer.files])};
 document.getElementById("lbClose").onclick=()=>document.getElementById("lightbox").classList.remove("open");
 document.getElementById("lightbox").onclick=e=>{if(e.target===document.getElementById("lightbox"))document.getElementById("lightbox").classList.remove("open")};
-document.getElementById("addTypeBtn").onclick=()=>{st.types.push({prefix:"SX",name:"新種別"});renderMasterList()};
-document.getElementById("saveMasterBtn").onclick=async()=>{
-  const t=collectMaster();if(!t.length){alert("種別を1つ以上設定してください");return}
-  t.forEach(tt=>{if(!st.records[tt.name])st.records[tt.name]=[]});st.types=t;
-  if(!st.types.find(tt=>tt.name===st.activeType))st.activeType=st.types[0].name;
-  await persist();renderAll();renderMasterList();loadForm(defaultRecord(),false);switchTab("input");showToast("種別マスターを保存しました");
-};
+document.getElementById("addTypeBtn").onclick=()=>{syncDraftFromDom();masterDraft.push({id:newTypeId(),prefix:"SX",name:"新種別"});renderMasterList()};
+document.getElementById("saveMasterBtn").onclick=saveMaster;
 document.getElementById("siteNameInput").addEventListener("change",async e=>{await setMeta("siteName",e.target.value)});
+document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true});
 window.addEventListener("beforeunload",e=>{if(!st.dirty)return;e.preventDefault();e.returnValue=""});
 
 // ═══════════════════════════════════════════════════
 // Boot
 // ═══════════════════════════════════════════════════
 (async()=>{
-  await openDB();await loadAll();
+  await openDB();
+  const migrated=await loadAll();
   renderFormFields();
   renderAll();
   loadForm(defaultRecord(),false);
-  const saved=await getMeta("records",null);
-  document.getElementById("autoSaveStatus").textContent=saved?"IndexedDBに保存済":"自動保存：未保存";
+  document.getElementById("autoSaveStatus").textContent=st.items.length?"IndexedDBに保存済":"自動保存：未保存";
+  if(migrated)showToast(`旧形式のデータ${migrated}件を新しい形式に移しました`,4000);
 })();
 </script>
 </body>
