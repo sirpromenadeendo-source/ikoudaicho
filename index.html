@@ -155,6 +155,67 @@ tr.selected td{background:#ddeeff}
   @page{margin:15mm}
 }
 
+/* 点検・図化引継ぎ・確認記録の集計 */
+.ck-sec{background:#fff;border:1px solid #d6e4ef;border-radius:8px;padding:12px;margin-bottom:12px}
+.ck-sec h3{font-size:15px;color:#2c5f8a;margin-bottom:6px}
+.ck-hint{font-size:12px;color:#667;line-height:1.6;margin-bottom:8px}
+.ck-row{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;border-bottom:1px solid #eef2f6;font-size:13px;line-height:1.5}
+.ck-row:last-child{border-bottom:none}
+.ck-lv{flex:none;font-size:11px;font-weight:bold;border-radius:10px;padding:1px 8px;margin-top:2px}
+.ck-lv.err{background:#fde8e6;color:#c0392b}
+.ck-lv.warn{background:#fff3e0;color:#b9670e}
+.ck-name{flex:none;min-width:64px;font-weight:bold}
+.ck-msg{flex:1}
+.ck-open{flex:none;border:1px solid #cfe0ee;background:#fff;color:#2c5f8a;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:bold;cursor:pointer}
+.ck-none{color:#27ae60;font-size:13px;padding:6px 2px}
+.ck-filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.ck-filter button{border:1px solid #cfe0ee;background:#fff;color:#2c5f8a;border-radius:14px;padding:4px 12px;font-size:12px;font-weight:bold;cursor:pointer}
+.ck-filter button.on{background:#2c5f8a;color:#fff;border-color:#2c5f8a}
+.rv-cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.rv-cat{border:1px solid #d6e4ef;border-radius:8px;padding:6px 10px;font-size:12px;background:#f7fafc;cursor:pointer}
+.rv-cat b{font-size:16px;color:#2c5f8a;margin-left:4px}
+.rv-cat.on{background:#2c5f8a;color:#fff}.rv-cat.on b{color:#fff}
+.rv-item{border-bottom:1px solid #eef2f6;padding:8px 2px;font-size:13px;line-height:1.6}
+.rv-item .q::before{content:"問 ";color:#2c5f8a;font-weight:bold}
+.rv-item .a::before{content:"答 ";color:#27ae60;font-weight:bold}
+.rv-item .a.none{color:#b9670e}
+.rv-item .tags{font-size:11px;color:#778;margin-top:2px}
+.rec-checks{background:#fffaf2;border:1px solid #f3d9b1;border-radius:8px;padding:8px 10px;margin:10px 0 4px;font-size:13px}
+.rec-checks:empty{display:none}
+.rec-checks .ttl{font-weight:bold;color:#b9670e;margin-bottom:2px}
+/* 図化引継ぎの印刷プレビュー */
+#handoffView{display:none;position:fixed;inset:0;z-index:600;background:#e9edf1;overflow:auto}
+#handoffView.open{display:block}
+.ho-bar{position:sticky;top:0;background:#1a3f60;padding:8px 12px;display:flex;align-items:center;gap:8px;z-index:2}
+.ho-bar .ttl{color:#fff;font-weight:bold;flex:1}
+.ho-page{background:#fff;max-width:800px;margin:14px auto;padding:22px 26px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-size:12px;color:#111;line-height:1.55}
+.ho-page h2{font-size:18px;border-bottom:2px solid #222;padding-bottom:4px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+.ho-page h2 small{font-size:11px;font-weight:normal;color:#444}
+.ho-page h4{font-size:12.5px;margin:10px 0 4px;padding-left:6px;border-left:4px solid #2c5f8a}
+.ho-page table{width:100%;border-collapse:collapse;min-width:0}
+.ho-page th,.ho-page td{border:1px solid #999;padding:3px 6px;vertical-align:top;text-align:left;font-size:11.5px}
+.ho-page th{background:#eef2f6;color:#111;font-weight:bold;white-space:nowrap;position:static;cursor:default}
+.ho-page h4{break-after:avoid;page-break-after:avoid}
+.ho-keep{break-inside:avoid;page-break-inside:avoid}
+.ho-page th.rh{width:1%}
+.ho-page table.fx{table-layout:fixed}
+.ho-pre{white-space:pre-wrap}
+.ho-attn{border:2px solid #c0392b;border-radius:4px;padding:6px 8px;white-space:pre-wrap;min-height:2.5em}
+.ho-warn{border:1px dashed #b9670e;background:#fffaf2;padding:5px 8px;font-size:11px}
+.ho-photos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ho-photos figure{margin:0;break-inside:avoid}
+.ho-photos img{width:100%;max-height:190px;object-fit:contain;border:1px solid #bbb;background:#f6f6f6}
+.ho-photos figcaption{font-size:10px;color:#444}
+.ho-memo{border:1px solid #999;min-height:70px;padding:4px 6px;color:#888;font-size:10.5px}
+.ho-ng{color:#c0392b;font-weight:bold}.ho-ok{color:#1e8449}
+@media print{
+  body.ho-printing > *:not(#handoffView){display:none!important}
+  body.ho-printing #handoffView{display:block!important;position:static;background:#fff;overflow:visible}
+  body.ho-printing .ho-bar{display:none!important}
+  body.ho-printing .ho-page{box-shadow:none;margin:0;max-width:none;padding:0;page-break-after:always;break-after:page}
+  body.ho-printing .ho-page:last-child{page-break-after:auto;break-after:auto}
+}
+
 /* 解釈・切り合い・確認 */
 .sec-badge{margin-left:8px;background:#e67e22;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:bold}
 .sec-badge:empty{display:none}
@@ -191,7 +252,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <script src="common.js"></script>
 
 <header>
-  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.1</span></h1>
+  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.2</span></h1>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
     <div class="header-btns">
       <button class="btn btn-white" id="exportJsonBtn">JSON保存</button>
@@ -211,6 +272,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <div class="tabs">
   <div class="tab active" onclick="switchTab('input')">入力・編集</div>
   <div class="tab" onclick="switchTab('list')">一覧 <span class="tab-badge" id="tabCount">0</span></div>
+  <div class="tab" onclick="switchTab('check')">点検 <span class="tab-badge" id="checkCount" style="display:none">0</span></div>
   <div class="tab" onclick="switchTab('master')">種別設定</div>
 </div>
 
@@ -289,6 +351,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     </div>
   </div>
 
+  <div class="rec-checks" id="recChecks"></div>
   <div class="save-btns">
     <button class="btn btn-green" id="saveBtn">💾 保存する</button>
     <button class="btn btn-blue" id="newFromFormBtn">＋ 別レコードとして保存</button>
@@ -297,6 +360,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     <button class="btn btn-gray" id="resetBtn" style="padding:8px 20px">リセット</button>
     <button class="btn btn-red"  id="delBtn"   style="padding:8px 20px">🗑 削除</button>
     <button class="btn btn-navy" id="dupBtn"   style="padding:8px 20px">複製</button>
+    <button class="btn btn-blue" id="hoOneBtn" style="padding:8px 20px">📐 図化引継ぎ</button>
   </div>
   <div class="notice" id="formStatus">未選択 — 「一覧」からレコードを選択するか、新規入力してください</div>
 </div>
@@ -318,6 +382,31 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   </div>
 </div>
 
+<!-- ===== 点検タブ ===== -->
+<div class="panel" id="panel-check">
+  <div class="ck-sec">
+    <h3>⚠ 誤りの確認</h3>
+    <div class="ck-hint">台帳全体（すべての種別）から、日付の順序・遺構名の重複・根拠の空欄・切り合いの食い違いなどを拾います。表示するだけで、保存は止めません。「要修正」は矛盾、「要確認」は見直してほしいところです。</div>
+    <div class="ck-filter" id="ckFilter"></div>
+    <div id="ckList"></div>
+  </div>
+  <div class="ck-sec">
+    <h3>📐 図化引継ぎの印刷</h3>
+    <div class="ck-hint">遺構ごとに「観察・解釈と根拠・切り合い・図化での注意点・確認記録・写真」を1枚にまとめます。図化担当は、これと断面オルソ画像を並べて見比べながら描けます。1件だけなら、入力画面の「📐 図化引継ぎ」ボタンからも出せます。</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-blue" id="hoTypeBtn">表示中の種別をまとめて</button>
+      <button class="btn btn-white" style="border:1px solid #ccc" id="hoPendingBtn">図化引継ぎ日が未記入の遺構だけ</button>
+    </div>
+  </div>
+  <div class="ck-sec">
+    <h3>☑ 確認記録の集計</h3>
+    <div class="ck-hint">確認欄の問い返しを集め、つまずきやすいところを見るための一覧です。<b>確認者・調査員・遺構名・日付は出しません</b>（文中の遺構名も伏せます）。個人の評価には使わないでください。分類は文中の言葉から自動で付けた目安です。</div>
+    <div class="rv-cats" id="rvCats"></div>
+    <div id="rvList"></div>
+    <div style="margin-top:8px"><button class="btn btn-white" style="border:1px solid #ccc" id="rvCsvBtn">CSVで書き出す（教材の元に）</button></div>
+  </div>
+</div>
+
 <!-- ===== 種別設定タブ ===== -->
 <div class="panel" id="panel-master">
   <p style="font-size:13px;color:#555;margin-bottom:10px">
@@ -329,6 +418,14 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   <hr class="sep">
   <button class="btn btn-green" id="saveMasterBtn" style="width:100%;padding:12px;font-size:14px">✅ 設定を保存</button>
   <div class="notice" style="margin-top:8px">保存するとタブと入力フォームに反映されます。</div>
+</div>
+
+<!-- 図化引継ぎの印刷プレビュー -->
+<div id="handoffView">
+  <div class="ho-bar"><span class="ttl" id="hoTitle">図化引継ぎ</span>
+    <button class="btn btn-white" id="hoPrintBtn">🖨 印刷 / PDF保存</button>
+    <button class="btn btn-gray" id="hoCloseBtn">閉じる</button></div>
+  <div id="hoPages"></div>
 </div>
 
 <!-- ライトボックス -->
@@ -634,10 +731,11 @@ async function loadAll(){
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[m])}
 function showToast(msg,dur=2000){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),dur)}
 function switchTab(id){
-  document.querySelectorAll(".tab").forEach((t,i)=>t.classList.toggle("active",["input","list","master"][i]===id));
+  document.querySelectorAll(".tab").forEach((t,i)=>t.classList.toggle("active",["input","list","check","master"][i]===id));
   document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
   document.getElementById("panel-"+id).classList.add("active");
   if(id==="list")renderTable();
+  if(id==="check")renderCheckPanel();
   if(id==="master"){masterDraft=structuredClone(st.types);renderMasterList()}
 }
 function toggleSection(id){
@@ -865,6 +963,7 @@ function fillForm(record){
   formReviews=structuredClone(record.reviews||[]);
   updateNamePreview();renderCharChips();refreshSegs();
   renderCuts();renderReviews();renderCutReverse();refreshInterpState();
+  scheduleRecordChecks();
 }
 function loadForm(record,markDirty=true){
   fillForm(record);
@@ -1310,7 +1409,209 @@ function exportCsv(){
   download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`${activeType()?.name||""}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`);
 }
 
-function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();updateTabCount();masterDraft=structuredClone(st.types);renderMasterList()}
+
+// ═══════════════════════════════════════════════════
+// 点検：誤りの確認（表示だけで、保存は止めない）
+// ═══════════════════════════════════════════════════
+// 調査状況の日付の決まり：着手日より前の日付は誤り。断面・土注・SP観測が完掘日より後なら要確認。
+const STATUS_BEFORE_DONE=["断面","土注","SP観測"];
+function recordIssues(rec,items){
+  items=items||st.items;
+  const out=[],add=(lv,msg)=>out.push({lv,msg});
+  const me=normName(featureName(rec));
+  const today=todayText();
+  if(!String(rec["番号"]??"").trim())add("warn","番号が未入力");
+  // 遺構名の重複（種別が違っても接頭辞と番号が同じなら同じ遺構名）
+  if(me){const n=items.filter(o=>o.id!==rec.id&&normName(featureName(o))===me).length;if(n)add("err",`同じ遺構名がほかに${n}件あります`)}
+  // 日付
+  const d0=rec["着手_日付"];
+  STATUS_FIELDS.forEach(s=>{
+    const d=rec[`${s}_日付`];if(!d)return;
+    if(!rec[s])add("warn",`${s}の日付（${d}）があるのに、${s}にチェックがない`);
+    if(d>today)add("warn",`${s}の日付（${d}）が今日より後`);
+    if(s!=="着手"&&d0&&d<d0)add("err",`${s}日（${d}）が着手日（${d0}）より前`);
+  });
+  const dz=rec["完掘_日付"];
+  if(dz)STATUS_BEFORE_DONE.forEach(s=>{const d=rec[`${s}_日付`];if(d&&d>dz)add("warn",`${s}日（${d}）が完掘日（${dz}）より後`)});
+  const dh=rec["図化引継ぎ日"];
+  if(dh&&d0&&dh<d0)add("err",`図化引継ぎ日（${dh}）が着手日（${d0}）より前`);
+  // 解釈：判断・根拠・確度の組み合わせ
+  INTERP_ITEMS.forEach(it=>{
+    const j=String(rec[it.key]??"").trim(),b=String(rec[`${it.key}_根拠`]??"").trim(),c=String(rec[`${it.key}_確度`]??"").trim();
+    if(c&&!b)add("err",`${it.label}：確度「${c}」を選んでいるのに根拠が空`);
+    if(!j&&(b||c))add("err",`${it.label}：根拠・確度があるのに判断が空`);
+  });
+  // 切り合い
+  const seen=new Set();
+  (rec.cuts||[]).filter(c=>c.target).forEach(c=>{
+    const t=normName(c.target);
+    if(seen.has(t)){add("warn",`切り合いの相手 ${c.target} が2回以上入っている`);return}
+    seen.add(t);
+    if(me&&t===me){add("err","自分自身を切り合いの相手にしている");return}
+    const others=items.filter(o=>o.id!==rec.id&&normName(featureName(o))===t);
+    if(!others.length){add("warn",`切り合いの相手 ${c.target} が台帳に未登録`);return}
+    // 同じ遺構名が複数あるときは、記録のある方で判定する（重複そのものは別に出る）
+    const withBack=others.map(o=>({o,back:(o.cuts||[]).find(x=>normName(x.target)===me)})).filter(x=>x.back);
+    if(!withBack.length){add("warn",`${featureName(others[0])} 側に、この遺構との切り合いの記録がない`);return}
+    withBack.forEach(({o,back})=>{
+      if(c.relation&&back.relation&&c.relation!==OPPOSITE[back.relation]){
+        const rl=r=>r==="新"?"新しい":r==="旧"?"古い":"不明";
+        add("err",`${featureName(o)} との新旧が食い違い（こちら：この遺構が${rl(c.relation)}／${featureName(o)}側：${featureName(o)}が${rl(back.relation)}）`);
+      }
+    });
+  });
+  // 確認記録
+  (rec.reviews||[]).forEach(r=>{if(String(r.question||"").trim()&&!String(r.answer||"").trim())add("warn",`問い返しへの対応が未記入（${r.date||"日付なし"}）`)});
+  return out;
+}
+function allIssues(){
+  return st.items.map(rec=>({rec,issues:recordIssues(rec)})).filter(x=>x.issues.length);
+}
+function updateCheckBadge(){
+  const n=st.items.reduce((a,r)=>a+recordIssues(r).filter(i=>i.lv==="err").length,0);
+  const b=document.getElementById("checkCount");b.textContent=n;b.style.display=n?"":"none";
+}
+let ckLevel="all";
+function renderCheckPanel(){
+  const list=allIssues();
+  const nErr=list.reduce((a,x)=>a+x.issues.filter(i=>i.lv==="err").length,0);
+  const nWarn=list.reduce((a,x)=>a+x.issues.filter(i=>i.lv==="warn").length,0);
+  const f=document.getElementById("ckFilter");
+  f.innerHTML=[["all",`すべて（${nErr+nWarn}）`],["err",`要修正（${nErr}）`],["warn",`要確認（${nWarn}）`]].map(([k,l])=>`<button data-lv="${k}" class="${ckLevel===k?"on":""}">${l}</button>`).join("");
+  f.querySelectorAll("button").forEach(b=>b.onclick=()=>{ckLevel=b.dataset.lv;renderCheckPanel()});
+  const rows=[];
+  list.sort((a,b)=>{
+    const ta=st.types.findIndex(t=>t.id===a.rec.typeId),tb=st.types.findIndex(t=>t.id===b.rec.typeId);
+    return ta-tb||cmpFeature(a.rec,b.rec);
+  }).forEach(({rec,issues})=>issues.filter(i=>ckLevel==="all"||i.lv===ckLevel).sort((a,b)=>(a.lv==="err"?0:1)-(b.lv==="err"?0:1)).forEach(i=>{
+    rows.push(`<div class="ck-row"><span class="ck-lv ${i.lv}">${i.lv==="err"?"要修正":"要確認"}</span><span class="ck-name">${esc(labelOf(rec))}</span><span class="ck-msg">${esc(i.msg)}</span><button class="ck-open" data-id="${esc(rec.id)}">開く</button></div>`);
+  }));
+  const box=document.getElementById("ckList");
+  box.innerHTML=rows.length?rows.join(""):`<div class="ck-none">✓ 見つかった誤りはありません</div>`;
+  box.querySelectorAll(".ck-open").forEach(b=>b.onclick=()=>{const r=st.items.find(x=>x.id===b.dataset.id);if(!r)return;st.activeTypeId=r.typeId;renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");openRow(r.id)});
+  renderReviewStats();
+}
+// 入力中の遺構の点検結果（保存前の内容で判定）
+function renderRecordChecks(){
+  const box=document.getElementById("recChecks");if(!box)return;
+  const rec=collectForm();
+  const iss=recordIssues(rec,st.items.filter(o=>o.id!==rec.id).concat([rec]));
+  box.innerHTML=iss.length?`<div class="ttl">⚠ 点検（保存はできます）</div>`+iss.map(i=>`<div><span class="ck-lv ${i.lv}">${i.lv==="err"?"要修正":"要確認"}</span> ${esc(i.msg)}</div>`).join(""):"";
+}
+let _rcTimer=null;
+function scheduleRecordChecks(){clearTimeout(_rcTimer);_rcTimer=setTimeout(renderRecordChecks,250)}
+
+// ═══════════════════════════════════════════════════
+// 確認記録の集計（書いた人・遺構名・日付は出さない）
+// ═══════════════════════════════════════════════════
+const REVIEW_CATS=[
+  ["切り合い",/切り合|切る|切ら|切って|新旧|重複|先後/],
+  ["性格",/性格|用途|機能|何の|目的/],
+  ["埋没過程",/埋没|堆積|埋め戻|埋戻|自然|人為|流入|レンズ/],
+  ["時期",/時期|年代|世紀|時代|土器|須恵|土師|陶磁|遺物の/],
+  ["土層・層境",/層|境界|土色|しまり|締まり|粘性|混入|ブロック/],
+  ["平面・規模",/平面|形状|規模|上端|下端|プラン|掘り込|掘込|検出|深さ|壁/],
+  ["図化",/図化|図面|作図|オルソ|朱書|線|実測/],
+];
+function reviewCats(q){const c=REVIEW_CATS.filter(([,re])=>re.test(q)).map(([n])=>n);return c.length?c:["その他"]}
+// 文中の遺構名（例 SD3・SK12a）を伏せる
+function maskNames(text){
+  const pf=st.types.map(t=>String(t.prefix||"").replace(/[^A-Za-z]/g,"")).filter(Boolean);
+  if(!pf.length)return text;
+  return String(text).replace(new RegExp(`(?:${pf.join("|")})\\s*\\d+[a-z]?`,"gi"),"（遺構）");
+}
+let rvCat="";
+function reviewEntries(){
+  const out=[];
+  st.items.forEach(rec=>(rec.reviews||[]).forEach(r=>{
+    const q=String(r.question||"").trim();if(!q)return;
+    out.push({type:typeById(rec.typeId)?.name||"",q:maskNames(q),a:maskNames(String(r.answer||"").trim()),cats:reviewCats(q)});
+  }));
+  // 並びは分類と文面の順（記録の順や日付からたどれないように）
+  return out.sort((x,y)=>x.cats[0].localeCompare(y.cats[0],"ja")||x.q.localeCompare(y.q,"ja"));
+}
+function renderReviewStats(){
+  const all=reviewEntries();
+  const cats=[...REVIEW_CATS.map(([n])=>n),"その他"];
+  const cnt=Object.fromEntries(cats.map(c=>[c,all.filter(e=>e.cats.includes(c)).length]));
+  const box=document.getElementById("rvCats");
+  box.innerHTML=`<span class="rv-cat ${rvCat===""?"on":""}" data-c="">すべて<b>${all.length}</b></span>`+cats.filter(c=>cnt[c]).map(c=>`<span class="rv-cat ${rvCat===c?"on":""}" data-c="${esc(c)}">${esc(c)}<b>${cnt[c]}</b></span>`).join("")+
+    `<span class="rv-cat" style="cursor:default">対応が未記入<b>${all.filter(e=>!e.a).length}</b></span>`;
+  box.querySelectorAll("[data-c]").forEach(el=>el.onclick=()=>{rvCat=el.dataset.c;renderReviewStats()});
+  const list=all.filter(e=>!rvCat||e.cats.includes(rvCat));
+  document.getElementById("rvList").innerHTML=list.length?list.map(e=>`<div class="rv-item"><div class="q">${esc(e.q)}</div><div class="a ${e.a?"":"none"}">${e.a?esc(e.a):"（対応が未記入）"}</div><div class="tags">${esc(e.cats.join("・"))}　／　${esc(e.type)}</div></div>`).join(""):`<div class="ck-none" style="color:#888">確認記録はまだありません</div>`;
+}
+function exportReviewCsv(){
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const lines=[["分類","種別","問い返し・指摘","対応","対応の有無"].map(q).join(",")];
+  reviewEntries().forEach(e=>lines.push([e.cats.join("・"),e.type,e.q,e.a,e.a?"あり":"未記入"].map(q).join(",")));
+  download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`確認記録の集計_${todayText()}.csv`);
+}
+
+// ═══════════════════════════════════════════════════
+// 図化引継ぎ：遺構ごとに1枚
+// ═══════════════════════════════════════════════════
+function hoText(v){const t=String(v??"").trim();return t?`<span class="ho-pre">${esc(t)}</span>`:`<span style="color:#aaa">－</span>`}
+function handoffPage(rec,photos){
+  const t=typeById(rec.typeId);
+  const site=document.getElementById("siteNameInput").value||"";
+  const name=labelOf(rec);
+  const basic=[["種別",t?.name||""],["位置",rec["位置"]],["検出面",rec["検出面"]],["規模",rec["規模"]],["主軸方位",rec["主軸方位"]],["標高",rec["標高"]]];
+  const status=STATUS_FIELDS.map(s=>`${s}${rec[s]?"○":"－"}${rec[`${s}_日付`]?`（${rec[`${s}_日付`]}）`:""}`).join("　");
+  const obs=[["形状等","形状等"],["土層","土層"],["付帯施設","付帯施設"],["遺物出土状況","遺物出土状況"],["出土遺物","出土遺物"],["所見（その他）","所見"]].filter(([,k])=>String(rec[k]??"").trim());
+  const me=normName(featureName(rec));
+  const cuts=(rec.cuts||[]).filter(c=>c.target).map(c=>{
+    const rel=c.relation==="新"?"この遺構が新しい":c.relation==="旧"?"この遺構が古い":c.relation==="不明"?"新旧不明":"未記入";
+    const others=st.items.filter(o=>o.id!==rec.id&&normName(featureName(o))===normName(c.target));
+    let side="";
+    if(!others.length)side=`<span class="ho-ng">相手が未登録</span>`;
+    else{const back=others.map(o=>(o.cuts||[]).find(x=>normName(x.target)===me)).find(Boolean);
+      side=!back?`<span class="ho-ng">相手側に記録なし</span>`:(c.relation&&back.relation&&c.relation!==OPPOSITE[back.relation])?`<span class="ho-ng">食い違い</span>`:`<span class="ho-ok">整合</span>`}
+    return`<tr><td>${esc(c.target)}</td><td>${esc(rel)}</td><td>${esc(c.basis||"－")}</td><td>${esc(c.certainty||"－")}</td><td>${hoText(c.note)}</td><td>${side}</td></tr>`;
+  }).join("");
+  const reviews=(rec.reviews||[]).filter(r=>r.question||r.answer).map(r=>`<tr><td style="white-space:nowrap">${esc(r.date||"")}<br>${esc(r.by||"")}</td><td>${hoText(r.question)}</td><td>${hoText(r.answer)}</td></tr>`).join("");
+  const gaps=[...missingOf(rec).map(m=>`未記入：${m}`),...recordIssues(rec).map(i=>(i.lv==="err"?"要修正：":"要確認：")+i.msg)];
+  const ph=(photos||[]).slice(0,4).map(p=>`<figure><img src="${p.dataUrl}" alt=""><figcaption>${esc(p.caption||"")}</figcaption></figure>`).join("");
+  return`<div class="ho-page">
+    <h2><span>図化引継ぎ　${esc(name)}</span><small>${esc(site)}　出力 ${esc(todayText())}</small></h2>
+    <table><tr>${basic.map(([k,v])=>`<th class="rh">${esc(k)}</th><td>${esc(v||"－")}</td>`).slice(0,3).join("")}</tr><tr>${basic.map(([k,v])=>`<th class="rh">${esc(k)}</th><td>${esc(v||"－")}</td>`).slice(3).join("")}</tr></table>
+    <div style="font-size:11px;margin-top:4px">調査状況：${esc(status)}</div>
+    ${gaps.length?`<h4>図化の前に確認が必要なこと</h4><div class="ho-warn">${gaps.map(esc).join("<br>")}</div>`:""}
+    <h4>図化での注意点${rec["図化引継ぎ日"]?`<span style="font-weight:normal;font-size:11px">　（引継ぎ日 ${esc(rec["図化引継ぎ日"])}）</span>`:""}</h4>
+    <div class="ho-attn">${esc(String(rec["図化注意点"]??"").trim()||"（記入なし）")}</div>
+    <h4>解釈と根拠</h4>
+    <table class="fx"><colgroup><col style="width:17%"><col style="width:22%"><col style="width:8%"><col></colgroup><tr><th>項目</th><th>判断</th><th>確度</th><th>根拠</th></tr>
+      ${INTERP_ITEMS.map(it=>`<tr><th style="white-space:normal">${esc(it.label)}</th><td>${hoText(rec[it.key])}</td><td style="white-space:nowrap">${esc(rec[`${it.key}_確度`]||"－")}</td><td>${hoText(rec[`${it.key}_根拠`])}</td></tr>`).join("")}</table>
+    <h4>切り合い</h4>
+    ${cuts?`<table class="fx"><colgroup><col style="width:9%"><col style="width:19%"><col style="width:9%"><col style="width:8%"><col><col style="width:16%"></colgroup><tr><th>相手</th><th>新旧</th><th>根拠</th><th>確度</th><th>補足</th><th>相手側の記録</th></tr>${cuts}</table>`:`<div style="color:#888">記録なし</div>`}
+    ${String(rec["切り合いメモ"]??"").trim()?`<div style="margin-top:3px">メモ：${hoText(rec["切り合いメモ"])}</div>`:""}
+    ${obs.length?`<h4>観察（記録・所見）</h4><table>${obs.map(([l,k])=>`<tr><th class="rh">${esc(l)}</th><td>${hoText(rec[k])}</td></tr>`).join("")}</table>`:""}
+    ${reviews?`<h4>確認記録</h4><table class="fx"><colgroup><col style="width:16%"><col style="width:42%"><col></colgroup><tr><th>確認日・確認者</th><th>問い返し・指摘</th><th>対応</th></tr>${reviews}</table>`:""}
+    ${ph?`<div class="ho-keep"><h4>写真（手書きの線を含む）</h4><div class="ho-photos">${ph}</div></div>`:""}
+    <div class="ho-keep"><h4>断面オルソ画像・図面との照合メモ（図化担当）</h4>
+    <div class="ho-memo">見比べて気づいたこと・調査員に確かめたいこと</div></div>
+  </div>`;
+}
+function openHandoff(recs,title){
+  if(!recs.length){alert("対象の遺構がありません");return}
+  document.getElementById("hoTitle").textContent=title;
+  document.getElementById("hoPages").innerHTML=recs.map(r=>handoffPage(r,r.__photos||st.photos[r.id]||[])).join("");
+  document.getElementById("handoffView").classList.add("open");
+}
+function closeHandoff(){document.getElementById("handoffView").classList.remove("open")}
+function handoffCurrent(){
+  const rec=collectForm();
+  rec.__photos=[...(st.photos[st.selectedId]||[]),...pendingPhotos];
+  openHandoff([rec],`図化引継ぎ　${labelOf(rec)}${st.dirty?"（保存前の入力内容）":""}`);
+}
+function handoffList(onlyPending){
+  let recs=[...currentRows()].sort(cmpFeature);
+  if(onlyPending)recs=recs.filter(r=>!r["図化引継ぎ日"]);
+  openHandoff(recs,`図化引継ぎ　${activeType()?.name||""}${onlyPending?"（引継ぎ日が未記入）":""}　${recs.length}件`);
+}
+window.addEventListener("afterprint",()=>document.body.classList.remove("ho-printing"));
+
+function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();updateTabCount();updateCheckBadge();if(document.getElementById("panel-check").classList.contains("active"))renderCheckPanel();masterDraft=structuredClone(st.types);renderMasterList()}
 
 // ═══════════════════════════════════════════════════
 // Wire up
@@ -1338,7 +1639,14 @@ document.getElementById("lightbox").onclick=e=>{if(e.target===document.getElemen
 document.getElementById("addTypeBtn").onclick=()=>{syncDraftFromDom();masterDraft.push({id:newTypeId(),prefix:"SX",name:"新種別",charOptions:[]});renderMasterList()};
 document.getElementById("saveMasterBtn").onclick=saveMaster;
 document.getElementById("siteNameInput").addEventListener("change",async e=>{await setMeta("siteName",e.target.value)});
-document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true});
+document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true;scheduleRecordChecks()});
+document.getElementById("panel-input").addEventListener("click",()=>scheduleRecordChecks());
+document.getElementById("hoOneBtn").onclick=handoffCurrent;
+document.getElementById("hoTypeBtn").onclick=()=>handoffList(false);
+document.getElementById("hoPendingBtn").onclick=()=>handoffList(true);
+document.getElementById("hoCloseBtn").onclick=closeHandoff;
+document.getElementById("hoPrintBtn").onclick=()=>{document.body.classList.add("ho-printing");window.print()};
+document.getElementById("rvCsvBtn").onclick=exportReviewCsv;
 // ヘッダーの高さに合わせてタブの固定位置を調整（ヘッダーが2段になるとタブが隠れていた）
 function fixTabsTop(){document.querySelector(".tabs").style.top=document.querySelector("header").offsetHeight+"px"}
 window.addEventListener("resize",fixTabsTop);fixTabsTop();
@@ -1381,7 +1689,7 @@ async function restoreDraft(){
 
 // Androidの「戻る」で、開いている手書き・写真拡大の画面だけを閉じる（アプリから抜けない）
 (function(){
-  const CLOSERS={drawModal:()=>closeDrawModal(),lightbox:()=>document.getElementById("lightbox").classList.remove("open")};
+  const CLOSERS={drawModal:()=>closeDrawModal(),lightbox:()=>document.getElementById("lightbox").classList.remove("open"),handoffView:()=>closeHandoff()};
   const stack=[];let ignore=0,byBack=false;
   window.addEventListener("popstate",()=>{if(ignore>0){ignore--;return}const id=stack.pop();if(!id)return;byBack=true;try{CLOSERS[id]()}catch(e){}byBack=false});
   Object.keys(CLOSERS).forEach(id=>{

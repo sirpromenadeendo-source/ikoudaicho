@@ -5,7 +5,7 @@
 //   ・圏外       → 手元の控えを返す＝アプリが開く
 //   ・電波が弱い → 5秒待っても取れなければ手元の控えで起動し、取れた版は次回に使う
 // 入力データ（遺構・写真）は IndexedDB にあり、ここでは扱わない。
-const CACHE = 'ikoudaicho-v2.1';
+const CACHE = 'ikoudaicho-v2.2';
 const WAIT_MS = 5000;
 const FILES = ['./', './index.html', './common.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
