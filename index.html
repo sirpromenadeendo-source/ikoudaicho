@@ -1894,7 +1894,7 @@ function fmtLen(v,over){
   return parts.map(p=>p+"m").join("～").replace(/m～/,"～")+(over?"以上":"");
 }
 // 「方形」→「方形を呈する」。文になっているものはそのまま
-const clause=(s,tail)=>/[るいた。]$/.test(tx(s))?tx(s).replace(/。$/,""):tx(s)+tail;
+const clause=(s,tail)=>/[るいたくすむぶぐつう。]$/.test(tx(s))?tx(s).replace(/。$/,""):tx(s)+tail;
 function overlapSentence(rec){
   const cuts=(rec.cuts||[]).filter(c=>tx(c.target));
   if(!cuts.length)return"なし。";
