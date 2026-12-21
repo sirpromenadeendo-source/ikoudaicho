@@ -231,6 +231,7 @@ body.edo-mode .type-tabs{display:none}
 .rv-open{font-family:sans-serif;font-size:11px;padding:1px 8px;border:1px solid #3498db;background:#fff;color:#3498db;border-radius:3px;cursor:pointer}
 .report-preview{background:#fffef8;border:1px solid #d8d2b8;border-radius:6px;padding:10px 12px;font-family:'Hiragino Mincho ProN','Yu Mincho','游明朝',serif;font-size:14px;line-height:1.7}
 .rp-h{font-weight:bold;margin-bottom:4px}.rp-row{display:flex;gap:10px}.rp-l{flex:0 0 5em;font-weight:bold}.rp-v{flex:1}
+.rv-run{margin:0 0 2px;text-indent:0}
 .rp-miss{font-family:sans-serif;font-size:12px;color:#c0392b;margin-top:6px}.rp-empty{color:#999;font-family:sans-serif;font-size:13px}
 .chk-inline{display:flex;align-items:center;gap:6px;font-weight:normal;font-size:13px;color:#333;margin:2px 0}
 .chk-inline input{width:16px;height:16px}
@@ -301,7 +302,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <script src="common.js"></script>
 
 <header>
-  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.5</span><span id="modeBadge"></span></h1>
+  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.6</span><span id="modeBadge"></span></h1>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
     <div class="header-btns">
       <button class="btn btn-white" id="exportJsonBtn">JSON保存</button>
@@ -659,7 +660,7 @@ let masterDraft=[];
 let formCuts=[],formReviews=[];
 // 台帳の形式：normal＝種別ごと（SD3・SK12）／edo＝江戸遺跡（種別に分けず「12号遺構」、略号「12S」）
 const EDO_ID="edo";
-const EDO_DEFAULT={id:EDO_ID,prefix:"S",name:"遺構",branchSep:"-",charOptions:["地下室","井戸","土坑","ごみ穴","溝","埋桶","埋甕","礎石","上水","下水","胞衣埋納"]};
+const EDO_DEFAULT={id:EDO_ID,prefix:"S",name:"遺構",branchSep:"-",charOptions:["瓦溜まり","ゴミ穴","半地下室","地下室","井戸","溝","土坑","礎石","ピット","埋桶","埋甕","上水","下水","胞衣埋納"]};
 function isEdo(){return st.mode==="edo"}
 // 江戸：枝番の区切り（「-」＝12S-1／「 」＝12S 1）
 function edoSep(){return(st.edoType&&st.edoType.branchSep===" ")?" ":"-"}
@@ -1859,7 +1860,7 @@ async function restoreDraft(){
 const KISAI_TYPES=["竪穴建物","溝","井戸","土坑・ピット","汎用"];
 const KISAI_BY_PREFIX={SI:["竪穴建物","竪穴建物跡"],SB:["汎用","掘立柱建物跡"],SE:["井戸","井戸跡"],SD:["溝","溝跡"],SK:["土坑・ピット","土坑"],SH:["土坑・ピット","ピット"],P:["土坑・ピット","ピット"]};
 const PLAN_SHAPES=["方形","長方形","隅丸方形","円形","楕円形","不整楕円形","不整形"];
-const SECT_SHAPES=["逆台形","U字形","V字形","箱形","皿状","筒状"];
+const SECT_SHAPES=["逆台形","U字形","V字形","箱形","皿状","皿形","段形","盥形","筒状"];
 const WALL_WORDS=["ほぼ垂直に","やや外傾して","緩やかに","急角度で"];
 const PERIOD_BASES=["出土遺物","切り合い","遺構形状","覆土"];
 // [キー, 種類]
@@ -1868,7 +1869,7 @@ const REPORT_FIELDS=[
   ["報_平面形","text"],["報_断面形","text"],
   ["報_長","text"],["報_長_以上","bool"],["報_短","text"],["報_短_以上","bool"],["報_深","text"],["報_深_以上","bool"],
   ["報_床","text"],["報_壁","text"],["報_竈","textarea"],["報_覆土","text"],
-  ["報_図示数","text"],["報_図示内訳","textarea"],["報_時期根拠","text"],
+  ["報_図示数","text"],["報_図示内訳","textarea"],["報_時期根拠","text"],["報_区外","text"],["報_層数","text"],
 ];
 function typeKisai(t){
   if(!t)return"汎用";
@@ -1894,7 +1895,7 @@ function fmtLen(v,over){
   return parts.map(p=>p+"m").join("～").replace(/m～/,"～")+(over?"以上":"");
 }
 // 「方形」→「方形を呈する」。文になっているものはそのまま
-const clause=(s,tail)=>/[るいたくすむぶぐつう。]$/.test(tx(s))?tx(s).replace(/。$/,""):tx(s)+tail;
+const clause=(s,tail)=>{s=tx(s).replace(/。$/,"");if(/され$/.test(s))return s+"る";return/[るいたくすむぶぐつう]$/.test(s)?s:s+tail};
 function overlapSentence(rec){
   const cuts=(rec.cuts||[]).filter(c=>tx(c.target));
   if(!cuts.length)return"なし。";
@@ -1951,7 +1952,7 @@ function fillSentence(rec){
 }
 function findsSentence(rec){
   const out=[];let f=tx(rec["出土遺物"]);
-  if(f){f=f.replace(/。$/,"");out.push(/出土(した|している)$/.test(f)?f+"。":/^(なし|無し)$/.test(f)?"遺物は出土しなかった。":f+"が出土した。")}
+  if(f){f=f.replace(/。$/,"");out.push(/出土(した|している|しなかった)|出土/.test(f)?f+"。":/^(なし|無し)$/.test(f)?"遺物は出土しなかった。":f+"が出土した。")}
   if(tx(rec["遺物出土状況"]))out.push(endDot(rec["遺物出土状況"]));
   const n=tx(rec["報_図示数"]).normalize("NFKC");
   if(n!==""){if(Number(n)>0)out.push(`${n}点を図示した。${endDot(rec["報_図示内訳"])}`);else if(f&&!/^(なし|無し)$/.test(f))out.push("図示しえる遺物は出土しなかった。")}
@@ -1970,8 +1971,66 @@ function reportHeading(rec){
   const paren=[tx(rec["報_旧番号"]),tx(rec["報_図表"])].filter(Boolean).map(x=>`（${x}）`).join("");
   return head+paren;
 }
+// ── 江戸遺跡の書き方（■ 131号遺構／位置・重複関係／形態・規模・構造／土層の状態／出土遺物／時期）
+function edoNameParts(target){
+  const n=normName(target),m=n.match(/^(\d+)S(.*)$/);
+  return m?`${m[1]}${edoBr(m[2].toLowerCase())}`:tx(target).replace(/号遺構$/,"");
+}
+function edoOverlap(rec){
+  const g={新:[],旧:[],不明:[]};
+  (rec.cuts||[]).filter(c=>tx(c.target)).forEach(c=>(g[c.relation]||g["不明"]).push(edoNameParts(c.target)));
+  const nm=a=>`${a.join("・")}号遺構`,p=[];
+  if(g.旧.length&&g.新.length)p.push(`${nm(g.旧)}に切られ、${nm(g.新)}を切る。`);
+  else if(g.旧.length)p.push(`${nm(g.旧)}に切られる。`);
+  else if(g.新.length)p.push(`${nm(g.新)}を切る。`);
+  if(g.不明.length)p.push(`${nm(g.不明)}との新旧は不明である。`);
+  return p.join("");
+}
+const withM=v=>{v=tx(v).normalize("NFKC");return!v?"":/^[\d.]+$/.test(v)?`${Number(v).toFixed(2)}m`:v};
+function edoForm(rec,k){
+  const out=[];
+  const pf=tx(rec["報_平面形"]),sf=tx(rec["報_断面形"]),fl=tx(rec["報_床"]),wl=tx(rec["報_壁"]),az=tx(rec["主軸方位"]),el=withM(rec["標高"]);
+  const L=fmtLen(rec["報_長"],rec["報_長_以上"]),S=fmtLen(rec["報_短"],rec["報_短_以上"]),D=fmtLen(rec["報_深"],false),Dover=!!rec["報_深_以上"];
+  if(pf)out.push(`平面形は${clause(pf,"を呈する")}。`);
+  const dims=k==="溝"?[L&&`長さ${L}`,S&&`幅${S}`]:[L&&`長軸${L}`,S&&`短軸${S}`];
+  const dd=dims.filter(Boolean).join("、");
+  if(dd)out.push(`遺構の規模は${[dd,D&&`確認面からの深さは${D}${Dover?"以上":""}`].filter(Boolean).join("、")}を測る。`);
+  else if(D)out.push(`確認面からの深さは${D}${Dover?"以上":""}を測る。`);
+  if(sf)out.push(`断面形は${clause(sf,"を呈する")}。`);
+  if(wl)out.push(`壁は${clause(wl,"立ち上がる")}。`);
+  if(fl)out.push(endDot("底面は"+fl.replace(/^底面は/,"")+(/[るいたくすむぶぐつう。]$/.test(fl)?"":"である")));
+  if(az&&el)out.push(`${k==="溝"?"走行方位":"主軸方位"}は${az}で、検出面の標高は${el}である。`);
+  else if(az)out.push(`${k==="溝"?"走行方位":"主軸方位"}は${clause(az,"である")}。`);
+  else if(el)out.push(`検出面の標高は${el}である。`);
+  if(!pf&&!dd&&tx(rec["規模"]))out.push(endDot(`遺構の規模は${tx(rec["規模"])}`));
+  [rec["形状等"],rec["付帯施設"]].forEach(x=>{if(tx(x))out.push(endDot(x))});
+  return out.join("");
+}
+function buildEdoReport(rec){
+  const k=kisaiOf(rec),items=[],missing=[];
+  let pos=tx(rec["位置"]);
+  if(pos&&!/する。?$/.test(pos))pos=(/グリッド$/.test(pos)?pos:pos+"グリッド")+"に位置する。";
+  const area=tx(rec["報_区外"]);
+  const areaS=area?`${area.replace(/が?調査区外.*$/,"")}が調査区外に伸びる。`:"";
+  items.push(["位置・重複関係",[endDot(pos),areaS,edoOverlap(rec)].join("")]);
+  items.push(["形態・規模・構造",edoForm(rec,k)]);
+  const n=tx(rec["報_層数"]).normalize("NFKC"),soil=tx(rec["土層"]),base=tx(rec["報_覆土"]);
+  items.push(["土層の状態",[n?`${n}層に区分される。`:"",soil?endDot(soil):base?`${base.replace(/主体$/,"")}主体である。`:""].join("")]);
+  items.push(["出土遺物",findsSentence(rec)]);
+  const p=tx(rec["時期"]);
+  items.push(["時期",!p?"":/^不明/.test(p)?"遺構の時期は不明である。":tx(rec["時期_確度"])==="確実"?`遺構の時期は${p.replace(/である$/,"")}である。`:`遺構の時期は${p.replace(/と推定される$/,"")}と推定される。`]);
+  items.forEach(([l,v])=>{if(!v)missing.push(l)});
+  if(!tx(rec["報_平面形"]))missing.push("平面形");
+  if(!tx(rec["報_長"]))missing.push(k==="溝"?"長さ":"長軸");
+  if(!tx(rec["報_短"]))missing.push(k==="溝"?"幅":"短軸");
+  if(!tx(rec["報_深"]))missing.push("深さ");
+  if(!tx(rec["標高"]))missing.push("検出面の標高");
+  if(!n)missing.push("層数");
+  return{heading:`■ ${tx(rec["番号"])}号遺構${edoBr(tx(rec["枝番"]))}`,items:items.filter(([,v])=>v),missing:[...new Set(missing)],runIn:true};
+}
 // 1遺構分：{heading, items:[[見出し,本文]], missing:[...]}
 function buildReport(rec){
+  if(rec.typeId===EDO_ID)return buildEdoReport(rec);
   const k=kisaiOf(rec),items=[],missing=[];
   const pos=tx(rec["位置"]);
   items.push(["平面位置",pos?(/グリッド|区$/.test(pos)?pos:pos+"グリッド"):""]);
@@ -1993,11 +2052,18 @@ function buildReport(rec){
 }
 const ITEM_LABEL_W=4;
 function reportText(r){
+  if(r.runIn)return[r.heading,...r.items.map(([l,v])=>`${l}　${v}`)].join("\n");
   return[r.heading,...r.items.map(([l,v])=>`${l}${"　".repeat(Math.max(1,ITEM_LABEL_W-l.length+1))}${v}`)].join("\n");
 }
 // 報告書の並び：種別の並び → 番号順。通常の形式は「（１）竪穴建物跡」の小見出しを付ける
 function reportGroups(onlyActive){
   const zen=n=>String(n).replace(/[0-9]/g,d=>String.fromCharCode(d.charCodeAt(0)+0xFEE0));
+  if(isEdo()){
+    const recs=st.items.filter(r=>tx(r["番号"])).sort(cmpFeature),order=[...(st.edoType.charOptions||[])],by={};
+    recs.forEach(r=>{let c=tx(r["性格"]);if(!c||/不明/.test(c))c="不明遺構";if(!by[c]){by[c]=[];if(!order.includes(c))order.push(c)}by[c].push(r)});
+    const keys=order.filter(c=>by[c]&&c!=="不明遺構").concat(by["不明遺構"]?["不明遺構"]:[]);
+    return keys.map((c,j)=>({title:`（${zen(j+1)}）${c}`,reports:by[c].map(r=>({rec:r,...buildReport(r)}))}));
+  }
   const types=onlyActive?[activeType()].filter(Boolean):st.types;
   const groups=[];let i=0;
   types.forEach(t=>{
@@ -2022,7 +2088,7 @@ function renderReportPreview(){
   document.getElementById("rKisaiNote").textContent=rec["報_記載型"]?"":`（種別の既定：${typeKisai(activeType())}）`;
   if(!tx(rec["番号"])){box.innerHTML='<div class="rp-empty">番号を入れると、ここに事実記載の文章が出ます。</div>';return}
   const r=buildReport(rec);
-  box.innerHTML=`<div class="rp-h">${esc(r.heading)}</div>`+r.items.map(([l,v])=>`<div class="rp-row"><span class="rp-l">${esc(l)}</span><span class="rp-v">${esc(v)}</span></div>`).join("")+
+  box.innerHTML=`<div class="rp-h">${esc(r.heading)}</div>`+r.items.map(([l,v])=>r.runIn?`<p class="rv-run"><b>${esc(l)}</b>　${esc(v)}</p>`:`<div class="rp-row"><span class="rp-l">${esc(l)}</span><span class="rp-v">${esc(v)}</span></div>`).join("")+
     (r.missing.length?`<div class="rp-miss">未入力：${esc(r.missing.join("、"))}</div>`:"");
 }
 let rpTimer=null;
@@ -2042,6 +2108,8 @@ function renderReportFields(){
     <label class="chk-inline"><input type="checkbox" data-field="報_長_以上"><span data-rlabel="長以上"></span></label>
     <label class="chk-inline"><input type="checkbox" data-field="報_短_以上"><span data-rlabel="短以上"></span></label>
     <label class="chk-inline"><input type="checkbox" data-field="報_深_以上"><span data-rlabel="深以上"></span></label></div>
+  <div class="form-group edo-only"><label>調査区外に伸びる側</label><input type="text" data-field="報_区外" placeholder="例：東側／北側・南側"></div>
+  <div class="form-group edo-only"><label>土層の層数</label><input type="text" inputmode="numeric" data-field="報_層数" placeholder="例：3（「3層に区分される」）"></div>
   <div class="form-group full"><label>断面形</label>${chips("報_断面形",SECT_SHAPES)}<input type="text" data-field="報_断面形" placeholder="例：逆台形"></div>
   <div class="form-group full"><label data-rlabel="床"></label><input type="text" data-field="報_床" placeholder="例：貼床で、竈前面から南西隅にかけ硬化が認められる／平坦"></div>
   <div class="form-group full"><label>壁の立ち上がり</label>${chips("報_壁",WALL_WORDS)}<input type="text" data-field="報_壁" placeholder="例：やや外傾して"></div>
@@ -2086,7 +2154,7 @@ function openReportView(onlyActive){
   if(!n){body.innerHTML='<div class="rv-page"><p>番号の入った遺構がありません。</p></div>';}
   else body.innerHTML=`<div class="rv-page">${rvGroups.map(g=>`${g.title?`<h2>${esc(g.title)}</h2>`:""}${g.reports.map(r=>`
     <div class="rv-feat"><h3>${esc(r.heading)}<button class="rv-open" data-id="${esc(r.rec.id)}">開く</button></h3>
-    <table>${r.items.map(([l,v])=>`<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
+    ${r.runIn?r.items.map(([l,v])=>`<p class="rv-run"><b>${esc(l)}</b>　${esc(v)}</p>`).join(""):`<table>${r.items.map(([l,v])=>`<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`}
     ${r.missing.length?`<div class="rp-miss">未入力：${esc(r.missing.join("、"))}</div>`:""}</div>`).join("")}`).join("")}</div>`;
   body.querySelectorAll(".rv-open").forEach(b=>b.onclick=()=>{const r=st.items.find(x=>x.id===b.dataset.id);if(!r)return;closeReportView();st.activeTypeId=r.typeId;renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");openRow(r.id);switchTab("input");document.getElementById("sec-report")?.scrollIntoView({behavior:"smooth"})});
   document.getElementById("reportView").classList.add("open");
@@ -2122,7 +2190,7 @@ function exportReportDocx(){
     if(g.title)body.push(para(run(g.title),"Heading2"));
     g.reports.forEach(r=>{
       body.push(para(run(r.heading),"Heading3"));
-      r.items.forEach(([l,v])=>body.push(para(run(l,true)+"<w:r><w:tab/></w:r>"+run(v),"Item")));
+      r.items.forEach(([l,v])=>body.push(r.runIn?para(run(l,true)+run("　"+v),"ItemRun"):para(run(l,true)+"<w:r><w:tab/></w:r>"+run(v),"Item")));
     });
   });
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1418" w:bottom="1418" w:left="1418" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -2133,6 +2201,7 @@ function exportReportDocx(){
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="ItemRun"><w:name w:val="事実記載（追い込み）"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="20"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="Item"><w:name w:val="事実記載項目"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="left" w:pos="1050"/></w:tabs><w:ind w:left="1050" w:hanging="1050"/><w:spacing w:after="40"/></w:pPr></w:style>
 </w:styles>`;
   const files=[
