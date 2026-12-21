@@ -171,6 +171,8 @@ body.edo-mode .normal-only,body:not(.edo-mode) .edo-only{display:none!important}
 body.edo-mode .type-tabs{display:none}
 #modeBadge{font-size:11px;background:#c0392b;color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 #modeBadge:empty{display:none}
+.sep-row{display:flex;align-items:center;gap:8px;width:100%;font-size:13px;color:#1a3f60}
+.sep-row select{width:auto;padding:5px 8px;font-size:13px}
 
 /* 印刷 */
 @media print{
@@ -456,7 +458,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     <span style="color:#c0392b;font-size:12px">※ 種別を削除するとその種別のデータも削除されます。</span>
   </p>
   <div class="master-list" id="masterList"></div>
-  <p class="edo-only" style="font-size:13px;color:#555;margin-bottom:10px">江戸遺跡の形式では種別に分けず、遺構は「〇号遺構」、略号は「〇S」になります。性格の候補だけ設定できます。</p>
+  <p class="edo-only" style="font-size:13px;color:#555;margin-bottom:10px">江戸遺跡の形式では種別に分けず、遺構は「〇号遺構」、略号は「〇S」になります。枝番の区切り（12S-1／12S 1）と性格の候補を設定できます。</p>
   <button class="btn btn-blue normal-only" id="addTypeBtn" style="width:100%;padding:10px;margin-bottom:12px">＋ 種別を追加</button>
   <hr class="sep">
   <button class="btn btn-green" id="saveMasterBtn" style="width:100%;padding:12px;font-size:14px">✅ 設定を保存</button>
@@ -616,8 +618,11 @@ let masterDraft=[];
 let formCuts=[],formReviews=[];
 // 台帳の形式：normal＝種別ごと（SD3・SK12）／edo＝江戸遺跡（種別に分けず「12号遺構」、略号「12S」）
 const EDO_ID="edo";
-const EDO_DEFAULT={id:EDO_ID,prefix:"S",name:"遺構",charOptions:["地下室","井戸","土坑","ごみ穴","溝","埋桶","埋甕","礎石","上水","下水","胞衣埋納"]};
+const EDO_DEFAULT={id:EDO_ID,prefix:"S",name:"遺構",branchSep:"-",charOptions:["地下室","井戸","土坑","ごみ穴","溝","埋桶","埋甕","礎石","上水","下水","胞衣埋納"]};
 function isEdo(){return st.mode==="edo"}
+// 江戸：枝番の区切り（「-」＝12S-1／「 」＝12S 1）
+function edoSep(){return(st.edoType&&st.edoType.branchSep===" ")?" ":"-"}
+function edoBr(br){return br?edoSep()+br:""}
 function typeById(id){return st.types.find(t=>t.id===id)}
 function activeType(){return typeById(st.activeTypeId)}
 function currentRows(){return st.items.filter(r=>r.typeId===st.activeTypeId)}
@@ -628,13 +633,13 @@ function featureName(rec){
   const no=String(rec["番号"]??"").trim();
   if(!no)return"";
   const br=String(rec["枝番"]??"").trim();
-  if(rec.typeId===EDO_ID)return`${no}S${br}`;          // 江戸：12S、12Sa
+  if(rec.typeId===EDO_ID)return`${no}S${edoBr(br)}`;   // 江戸：12S、12S-1／12S 1
   return`${t?t.prefix:""}${no}${br}`;
 }
 // 画面・印刷での呼び名。江戸は「12号遺構（12S）」
 function displayName(rec){
   const n=featureName(rec);if(!n)return"";
-  if(rec.typeId===EDO_ID){const no=String(rec["番号"]).trim(),br=String(rec["枝番"]??"").trim();return`${no}号遺構${br}（${n}）`}
+  if(rec.typeId===EDO_ID){const no=String(rec["番号"]).trim(),br=String(rec["枝番"]??"").trim();return`${no}号遺構${edoBr(br)}（${n}）`}
   return n;
 }
 function labelOf(rec){return displayName(rec)||"番号未入力"}
@@ -694,7 +699,7 @@ function cutSummary(rec){
     return`${c.target}${rel}${c.certainty==="推定"?"（推定）":""}`;
   }).join("、");
 }
-function normName(s){return String(s??"").normalize("NFKC").trim().toUpperCase().replace(/\s+/g,"").replace(/^(\d+)号遺構([A-Z]*)$/,"$1S$2").replace(/[（(].*[)）]$/,"")}
+function normName(s){return String(s??"").normalize("NFKC").trim().toUpperCase().replace(/\s+/g,"").replace(/[（(].*[)）]$/,"").replace(/^(\d+)号遺構-?(.*)$/,"$1S$2").replace(/^(\d+S)-/,"$1")}
 // 他の遺構の記録のうち、この遺構を相手にしているもの
 function reverseCuts(rec){
   const me=normName(featureName(rec));if(!me)return[];
@@ -954,7 +959,7 @@ function updateNamePreview(){
   const no=document.querySelector('[data-field="番号"]').value.trim();
   const br=document.querySelector('[data-field="枝番"]').value.trim();
   const t=activeType();
-  document.getElementById("featureNamePreview").textContent=!no?"":isEdo()?`→ ${no}号遺構${br}（${no}S${br}）`:`→ ${t?t.prefix:""}${no}${br}`;
+  document.getElementById("featureNamePreview").textContent=!no?"":isEdo()?`→ ${no}号遺構${edoBr(br)}（${no}S${edoBr(br)}）`:`→ ${t?t.prefix:""}${no}${br}`;
 }
 
 // ── 切り合い ──
@@ -1384,7 +1389,7 @@ function splitOpts(s){return String(s||"").split(/[、,，\n]/).map(x=>x.trim())
 function syncDraftFromDom(){
   document.querySelectorAll(".master-item").forEach(item=>{
     const t=masterDraft.find(x=>x.id===item.dataset.id);if(!t)return;
-    if(t.id===EDO_ID){t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);return}
+    if(t.id===EDO_ID){t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);t.branchSep=item.querySelector('[data-f="sep"]').value===" "?" ":"-";return}
     t.prefix=item.querySelector('[data-f="prefix"]').value.trim();
     t.name=item.querySelector('[data-f="name"]').value.trim();
     t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);
@@ -1399,6 +1404,9 @@ function renderMasterList(){
       <input class="pfx" value="〇S" data-f="prefix" disabled>
       <input class="nm" value="〇号遺構" data-f="name" disabled>
       <span style="font-size:12px;color:#888;white-space:nowrap">${n}件</span>
+      <label class="sep-row">枝番の区切り
+        <select data-f="sep"><option value="-" ${t.branchSep!==" "?"selected":""}>「-」ハイフン（12S-1）</option><option value=" " ${t.branchSep===" "?"selected":""}>「 」半角スペース（12S 1）</option></select>
+      </label>
       <input class="type-opts" data-f="opts" value="${esc((t.charOptions||[]).join("、"))}" placeholder="性格の候補（「、」で区切る）例：地下室、井戸、ごみ穴">
     </div>`;
     return;
@@ -1603,7 +1611,7 @@ const REVIEW_CATS=[
 function reviewCats(q){const c=REVIEW_CATS.filter(([,re])=>re.test(q)).map(([n])=>n);return c.length?c:["その他"]}
 // 文中の遺構名（例 SD3・SK12a）を伏せる
 function maskNames(text){
-  text=String(text).replace(/\d+\s*号遺構[a-z]?/g,"（遺構）").replace(/(^|[^A-Za-z0-9])\d+S[a-z]?(?![A-Za-z])/g,"$1（遺構）");
+  text=String(text).replace(/\d+\s*号遺構(?:[-－ ]?[0-9a-z]+)?/g,"（遺構）").replace(/(^|[^A-Za-z0-9])\d+S(?:[-－ ]?[0-9a-z]+)?(?![A-Za-z])/g,"$1（遺構）");
   const pf=st.types.filter(t=>t.id!==EDO_ID).map(t=>String(t.prefix||"").replace(/[^A-Za-z]/g,"")).filter(Boolean);
   if(!pf.length)return text;
   return String(text).replace(new RegExp(`(?:${pf.join("|")})\\s*\\d+[a-z]?`,"gi"),"（遺構）");
