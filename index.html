@@ -171,7 +171,8 @@ body.edo-mode .normal-only,body:not(.edo-mode) .edo-only{display:none!important}
 body.edo-mode .type-tabs{display:none}
 #modeBadge{font-size:11px;background:#c0392b;color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 #modeBadge:empty{display:none}
-.sep-row{display:flex;align-items:center;gap:8px;width:100%;font-size:13px;color:#1a3f60}
+.sep-row{display:flex;align-items:center;gap:8px;width:100%;font-size:13px;color:#1a3f60;flex-wrap:wrap}
+.sep-row input{padding:5px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px;min-width:140px}
 .sep-row select{width:auto;padding:5px 8px;font-size:13px}
 
 /* 印刷 */
@@ -219,6 +220,20 @@ body.edo-mode .type-tabs{display:none}
 .rec-checks .ttl{font-weight:bold;color:#b9670e;margin-bottom:2px}
 /* 図化引継ぎの印刷プレビュー */
 #handoffView{display:none;position:fixed;inset:0;z-index:600;background:#e9edf1;overflow:auto}
+#reportView{display:none;position:fixed;inset:0;z-index:600;background:#e9edf1;overflow:auto}
+#reportView.open{display:block}
+.rv-page{background:#fff;max-width:860px;margin:14px auto;padding:20px 26px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-family:'Hiragino Mincho ProN','Yu Mincho','游明朝',serif;font-size:14px;line-height:1.75;color:#111}
+.rv-page h2{font-size:16px;margin:18px 0 6px;border-bottom:1px solid #999}
+.rv-page h3{font-size:14.5px;margin:14px 0 4px;display:flex;align-items:center;gap:8px}
+.rv-page table{border-collapse:collapse;width:100%}
+.rv-page th{width:5.5em;vertical-align:top;text-align:left;font-weight:bold;color:#111;background:none;padding:1px 6px 1px 0;white-space:nowrap;cursor:default}
+.rv-page td{padding:1px 0;border:none}
+.rv-open{font-family:sans-serif;font-size:11px;padding:1px 8px;border:1px solid #3498db;background:#fff;color:#3498db;border-radius:3px;cursor:pointer}
+.report-preview{background:#fffef8;border:1px solid #d8d2b8;border-radius:6px;padding:10px 12px;font-family:'Hiragino Mincho ProN','Yu Mincho','游明朝',serif;font-size:14px;line-height:1.7}
+.rp-h{font-weight:bold;margin-bottom:4px}.rp-row{display:flex;gap:10px}.rp-l{flex:0 0 5em;font-weight:bold}.rp-v{flex:1}
+.rp-miss{font-family:sans-serif;font-size:12px;color:#c0392b;margin-top:6px}.rp-empty{color:#999;font-family:sans-serif;font-size:13px}
+.chk-inline{display:flex;align-items:center;gap:6px;font-weight:normal;font-size:13px;color:#333;margin:2px 0}
+.chk-inline input{width:16px;height:16px}
 #handoffView.open{display:block}
 .ho-bar{position:sticky;top:0;background:#1a3f60;padding:8px 12px;display:flex;align-items:center;gap:8px;z-index:2}
 .ho-bar .ttl{color:#fff;font-weight:bold;flex:1}
@@ -286,7 +301,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <script src="common.js"></script>
 
 <header>
-  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.4</span><span id="modeBadge"></span></h1>
+  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.5</span><span id="modeBadge"></span></h1>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
     <div class="header-btns">
       <button class="btn btn-white" id="exportJsonBtn">JSON保存</button>
@@ -355,6 +370,15 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   </div>
   <div class="section-body open" id="sec-cuts">
     <div id="cutReverse"></div><div id="cutRows"></div><div class="add-row" id="addCutBtn">＋ 切り合いを追加</div><div class="form-group"><label>切り合いメモ</label><textarea data-field="切り合いメモ" placeholder="補足（旧「重複」欄の内容もここに入ります）"></textarea></div>
+  </div>
+
+  <div class="section-hd" onclick="toggleSection('sec-report')">
+    <span class="section-title">📖 報告書（事実記載）</span>
+    <span class="section-arrow open" id="arr-sec-report">▶</span>
+  </div>
+  <div class="section-body open" id="sec-report">
+    <div class="interp-hint" style="margin-bottom:6px">ここと、上の基本情報・記録・解釈・切り合いの記入から、報告書の事実記載（平面位置／重複／遺構形態／覆土／遺物／時期）を組み立てます。</div>
+    <div class="form-grid" id="fieldReport"></div>
   </div>
 
   <div class="section-hd" onclick="toggleSection('sec-handoff')">
@@ -427,6 +451,14 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     <div id="ckList"></div>
   </div>
   <div class="ck-sec">
+    <h3>📖 事実記載（報告書）</h3>
+    <div class="ck-hint">台帳の記入から、報告書の事実記載を遺構ごとに組み立てます。未入力の項目は各遺構の下に出ます。コピーして原稿に貼るか、Wordで保存できます。</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn btn-blue" id="rvActiveBtn"><span class="normal-only">表示中の種別</span><span class="edo-only">すべての遺構</span></button>
+      <button class="btn btn-navy normal-only" id="rvAllBtn">すべての種別</button>
+    </div>
+  </div>
+  <div class="ck-sec">
     <h3>📐 図化引継ぎの印刷</h3>
     <div class="ck-hint">遺構ごとに「観察・解釈と根拠・切り合い・図化での注意点・確認記録・写真」を1枚にまとめます。図化担当は、これと断面オルソ画像を並べて見比べながら描けます。1件だけなら、入力画面の「📐 図化引継ぎ」ボタンからも出せます。</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -466,6 +498,14 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 </div>
 
 <!-- 図化引継ぎの印刷プレビュー -->
+<div id="reportView">
+  <div class="ho-bar"><span class="ttl" id="rvTitle">事実記載</span>
+    <button class="btn btn-white" id="rvCopyBtn">📋 すべてコピー</button>
+    <button class="btn btn-white" id="rvDocxBtn">📄 Wordで保存</button>
+    <button class="btn btn-gray" id="rvCloseBtn">閉じる</button></div>
+  <div id="rvBody"></div>
+</div>
+
 <div id="handoffView">
   <div class="ho-bar"><span class="ttl" id="hoTitle">図化引継ぎ</span>
     <button class="btn btn-white" id="hoPrintBtn">🖨 印刷 / PDF保存</button>
@@ -605,6 +645,7 @@ function allFields(){
   FIELDS_NOTES.forEach(f=>a.push([f[0],f[1]]));
   INTERP_ITEMS.forEach(it=>a.push([it.key,"text"],[`${it.key}_根拠`,"textarea"],[`${it.key}_確度`,"text"]));
   OTHER_FIELDS.forEach(f=>a.push(f));
+  if(typeof REPORT_FIELDS!=="undefined")REPORT_FIELDS.forEach(f=>a.push(f));
   return a;
 }
 
@@ -909,6 +950,7 @@ function renderFormFields(){
   interp.querySelectorAll(".seg").forEach(wireSeg);
   interp.addEventListener("input",refreshInterpState);
   renderCharChips();
+  renderReportFields();
 }
 // 確度などの切替ボタン：押すとhiddenのdata-fieldに値を入れる。同じものをもう一度押すと解除
 function wireSeg(seg){
@@ -1040,6 +1082,7 @@ function fillForm(record){
   updateNamePreview();renderCharChips();refreshSegs();
   renderCuts();renderReviews();renderCutReverse();refreshInterpState();
   scheduleRecordChecks();
+  refreshReportChips();renderReportPreview();
 }
 function loadForm(record,markDirty=true){
   fillForm(record);
@@ -1389,9 +1432,11 @@ function splitOpts(s){return String(s||"").split(/[、,，\n]/).map(x=>x.trim())
 function syncDraftFromDom(){
   document.querySelectorAll(".master-item").forEach(item=>{
     const t=masterDraft.find(x=>x.id===item.dataset.id);if(!t)return;
-    if(t.id===EDO_ID){t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);t.branchSep=item.querySelector('[data-f="sep"]').value===" "?" ":"-";return}
+    if(t.id===EDO_ID){t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);t.branchSep=item.querySelector('[data-f="sep"]').value===" "?" ":"-";t.kisai=item.querySelector('[data-f="kisai"]').value;return}
     t.prefix=item.querySelector('[data-f="prefix"]').value.trim();
     t.name=item.querySelector('[data-f="name"]').value.trim();
+    t.reportName=item.querySelector('[data-f="rname"]').value.trim();
+    t.kisai=item.querySelector('[data-f="kisai"]').value;
     t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);
   });
 }
@@ -1407,6 +1452,7 @@ function renderMasterList(){
       <label class="sep-row">枝番の区切り
         <select data-f="sep"><option value="-" ${t.branchSep!==" "?"selected":""}>「-」ハイフン（12S-1）</option><option value=" " ${t.branchSep===" "?"selected":""}>「 」半角スペース（12S 1）</option></select>
       </label>
+      <label class="sep-row">記載の型（既定） <select data-f="kisai">${KISAI_TYPES.map(k=>`<option ${typeKisai(t)===k?"selected":""}>${k}</option>`).join("")}</select><span class="interp-hint">遺構ごとに変えられます</span></label>
       <input class="type-opts" data-f="opts" value="${esc((t.charOptions||[]).join("、"))}" placeholder="性格の候補（「、」で区切る）例：地下室、井戸、ごみ穴">
     </div>`;
     return;
@@ -1420,6 +1466,8 @@ function renderMasterList(){
       <span style="font-size:12px;color:#888;white-space:nowrap">${n}件</span>
       <button class="btn btn-red" style="padding:4px 8px;font-size:12px" data-del="${esc(t.id)}">削除</button>
       <input class="type-opts" data-f="opts" value="${esc((t.charOptions||[]).join("、"))}" placeholder="性格の候補（「、」で区切る）例：区画溝、排水溝">
+      <label class="sep-row">報告書での名称 <input data-f="rname" value="${esc(t.reportName||"")}" placeholder="${esc(typeReportName({...t,reportName:""}))}" style="flex:1"></label>
+      <label class="sep-row">記載の型 <select data-f="kisai">${KISAI_TYPES.map(k=>`<option ${typeKisai(t)===k?"selected":""}>${k}</option>`).join("")}</select></label>
     </div>`}).join("");
   list.querySelectorAll("[data-del]").forEach(btn=>{
     btn.onclick=async()=>{
@@ -1723,6 +1771,11 @@ function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");r
 // Wire up
 // ═══════════════════════════════════════════════════
 document.getElementById("saveBtn").onclick      =()=>saveCurrent(false);
+document.getElementById("rvActiveBtn").onclick=()=>openReportView(!isEdo());
+document.getElementById("rvAllBtn").onclick=()=>openReportView(false);
+document.getElementById("rvCloseBtn").onclick=closeReportView;
+document.getElementById("rvCopyBtn").onclick=()=>copyText(reportAllText());
+document.getElementById("rvDocxBtn").onclick=exportReportDocx;
 document.querySelectorAll(".mode-btn").forEach(b=>b.onclick=()=>changeMode(b.dataset.mode));
 async function changeMode(m){
   if((st.mode||"normal")===m)return;
@@ -1762,7 +1815,8 @@ document.getElementById("saveMasterBtn").onclick=saveMaster;
  si.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(put,400)});
  si.addEventListener("change",put);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&t)put()});}
-document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true;scheduleRecordChecks()});
+document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true;scheduleRecordChecks();scheduleReportPreview()});
+document.getElementById("panel-input").addEventListener("click",e=>{if(e.target.closest(".seg,.chips,#cutRows"))scheduleReportPreview()});
 document.getElementById("panel-input").addEventListener("click",()=>scheduleRecordChecks());
 document.getElementById("hoOneBtn").onclick=handoffCurrent;
 document.getElementById("hoTypeBtn").onclick=()=>handoffList(false);
@@ -1795,6 +1849,299 @@ async function restoreDraft(){
     pendingPhotos=d.pendingPhotos||[];renderPhotoGrid();
     switchTab("input");
   }else{await setMeta("draft",null)}
+}
+
+// ═══════════════════════════════════════════════════
+// 事実記載（報告書）：台帳の記入から、報告書の事実記載の文章を組み立てる
+//   項目の順と言い回しは「平面位置／重複／遺構形態／竈／覆土／遺物／時期」の形に合わせる。
+//   決まった文型で組み立てるだけ（通信なし・外部送信なし）。
+// ═══════════════════════════════════════════════════
+const KISAI_TYPES=["竪穴建物","溝","井戸","土坑・ピット","汎用"];
+const KISAI_BY_PREFIX={SI:["竪穴建物","竪穴建物跡"],SB:["汎用","掘立柱建物跡"],SE:["井戸","井戸跡"],SD:["溝","溝跡"],SK:["土坑・ピット","土坑"],SH:["土坑・ピット","ピット"],P:["土坑・ピット","ピット"]};
+const PLAN_SHAPES=["方形","長方形","隅丸方形","円形","楕円形","不整楕円形","不整形"];
+const SECT_SHAPES=["逆台形","U字形","V字形","箱形","皿状","筒状"];
+const WALL_WORDS=["ほぼ垂直に","やや外傾して","緩やかに","急角度で"];
+const PERIOD_BASES=["出土遺物","切り合い","遺構形状","覆土"];
+// [キー, 種類]
+const REPORT_FIELDS=[
+  ["報_記載型","text"],["報_旧番号","text"],["報_図表","text"],
+  ["報_平面形","text"],["報_断面形","text"],
+  ["報_長","text"],["報_長_以上","bool"],["報_短","text"],["報_短_以上","bool"],["報_深","text"],["報_深_以上","bool"],
+  ["報_床","text"],["報_壁","text"],["報_竈","textarea"],["報_覆土","text"],
+  ["報_図示数","text"],["報_図示内訳","textarea"],["報_時期根拠","text"],
+];
+function typeKisai(t){
+  if(!t)return"汎用";
+  if(t.kisai)return t.kisai;
+  if(t.id===EDO_ID)return"土坑・ピット";
+  return(KISAI_BY_PREFIX[String(t.prefix||"").toUpperCase()]||["汎用"])[0];
+}
+function typeReportName(t){
+  if(!t)return"";
+  if(t.reportName)return t.reportName;
+  return(KISAI_BY_PREFIX[String(t.prefix||"").toUpperCase()]||[null,t.name])[1];
+}
+function kisaiOf(rec){return rec["報_記載型"]||typeKisai(typeById(rec.typeId))}
+const DIM_LABELS={"竪穴建物":["主軸","主軸直交軸","深さ"],"溝":["長さ","幅","深さ"],"井戸":["長径","短径","深さ"],"土坑・ピット":["長軸","短軸","深さ"],"汎用":["長軸","短軸","深さ"]};
+
+// 文の部品
+const tx=v=>String(v??"").trim();
+const endDot=s=>{s=tx(s);return!s?"":/[。．.]$/.test(s)?s:s+"。"};
+function fmtNum(x){x=tx(x).replace(/[ｍmＭM]$/,"");const n=Number(x.normalize("NFKC"));return x!==""&&isFinite(n)?n.toFixed(2):x}
+function fmtLen(v,over){
+  v=tx(v).normalize("NFKC");if(!v)return"";
+  const parts=v.split(/\s*[~～〜\-－]\s*/).filter(Boolean).map(fmtNum);
+  return parts.map(p=>p+"m").join("～").replace(/m～/,"～")+(over?"以上":"");
+}
+// 「方形」→「方形を呈する」。文になっているものはそのまま
+const clause=(s,tail)=>/[るいたくすむぶぐつう。]$/.test(tx(s))?tx(s).replace(/。$/,""):tx(s)+tail;
+function overlapSentence(rec){
+  const cuts=(rec.cuts||[]).filter(c=>tx(c.target));
+  if(!cuts.length)return"なし。";
+  const g={新:[],旧:[],不明:[]};
+  cuts.forEach(c=>(g[c.relation]||g["不明"]).push(tx(c.target)));
+  const p=[];
+  if(g.新.length&&g.旧.length)p.push(`${g.新.join("・")}より新しく、${g.旧.join("・")}より古い。`);
+  else if(g.新.length)p.push(`${g.新.join("・")}より新しい。`);
+  else if(g.旧.length)p.push(`${g.旧.join("・")}より古い。`);
+  if(g.不明.length)p.push(`${g.不明.join("・")}との新旧不明。`);
+  return p.join("");
+}
+function formSentence(rec,k){
+  const [lL,sL]=DIM_LABELS[k];
+  const L=fmtLen(rec["報_長"],rec["報_長_以上"]),S=fmtLen(rec["報_短"],rec["報_短_以上"]);
+  const Draw=tx(rec["報_深"]),D=fmtLen(Draw,false),Dover=!!rec["報_深_以上"];
+  const pf=tx(rec["報_平面形"]),sf=tx(rec["報_断面形"]),az=tx(rec["主軸方位"]),fl=tx(rec["報_床"]),wl=tx(rec["報_壁"]);
+  const out=[];
+  const depthEnd=k==="井戸"&&Dover?"まで確認した。":Dover?"以上である。":"である。";
+  if(k==="竪穴建物"){
+    const dims=[L&&`主軸${L}`,S&&`主軸直交軸${S}`].filter(Boolean).join("、");
+    if(dims||pf)out.push(`${dims?`平面規模は${dims}${pf?"、":"である。"}`:""}${pf?`平面形は${clause(pf,"を呈する")}。`:""}`);
+    if(az)out.push(`主軸方位は${clause(az,"である")}。`);
+    if(fl)out.push(endDot(/^床/.test(fl)?fl:"床は"+fl));
+    if(D)out.push(wl?`遺構検出面からの深さは${D}${Dover?"以上":""}で、壁面は${clause(wl,"立ち上がる")}。`:`遺構検出面からの深さは${D}${depthEnd}`);
+    else if(wl)out.push(`壁面は${clause(wl,"立ち上がる")}。`);
+  }else if(k==="溝"){
+    const dims=[L&&`長さ${L}`,S&&`幅${S}`,D&&`深さ${D}${Dover?"以上":""}`].filter(Boolean).join("、");
+    if(dims)out.push(`${dims}である。`);
+    if(az)out.push(`走行方位は${clause(az,"である")}。`);
+    if(sf)out.push(`断面形は${clause(sf,"を呈する")}。`);
+    if(fl||wl)out.push(fl&&wl?`底面は${fl.replace(/。$/,"")}で、壁面は${clause(wl,"立ち上がる")}。`:fl?endDot("底面は"+fl):`壁面は${clause(wl,"立ち上がる")}。`);
+  }else{
+    if(pf)out.push(`平面形は${clause(pf,"である")}。`);
+    let dims;
+    if(k==="井戸"&&L&&!S)dims=`直径${L}`;
+    else dims=[L&&`${DIM_LABELS[k][0]}${L}`,S&&`${DIM_LABELS[k][1]}${S}`].filter(Boolean).join("、");
+    if(dims||D)out.push(`${[dims,D&&`深さ${D}`].filter(Boolean).join("、")}${D?depthEnd:"である。"}`);
+    if(az&&k!=="井戸")out.push(`長軸方位は${clause(az,"である")}。`);
+    if(sf)out.push(`断面形は${clause(sf,"を呈する")}。`);
+    if(fl)out.push(endDot("底面は"+fl.replace(/^底面は/,"")));
+    if(wl)out.push(`壁面は${clause(wl,"立ち上がる")}。`);
+  }
+  if(!out.length&&tx(rec["規模"]))out.push(endDot(`規模は${tx(rec["規模"])}`));
+  [rec["形状等"],rec["付帯施設"]].forEach(x=>{if(tx(x))out.push(endDot(x))});
+  return out.join("");
+}
+function fillSentence(rec){
+  const base=tx(rec["報_覆土"]).replace(/を主体とする$/,""),b=tx(rec["埋没過程"]),sure=tx(rec["埋没過程_確度"])==="確実";
+  if(b==="自然堆積")return base?`${base}を主体とする自然堆積層である。`:"自然堆積層である。";
+  if(b==="人為埋め戻し")return`${base?base+"を主体とし、":""}人為的埋戻しによって閉塞${sure?"している":"したと考えられる"}。`;
+  if(b==="混在")return`${base?base+"を主体とし、":""}自然堆積と人為的な埋戻しが混在する${sure?"":"と考えられる"}。`;
+  return base?`${base}を主体とする。`:"";
+}
+function findsSentence(rec){
+  const out=[];let f=tx(rec["出土遺物"]);
+  if(f){f=f.replace(/。$/,"");out.push(/出土(した|している)$/.test(f)?f+"。":/^(なし|無し)$/.test(f)?"遺物は出土しなかった。":f+"が出土した。")}
+  if(tx(rec["遺物出土状況"]))out.push(endDot(rec["遺物出土状況"]));
+  const n=tx(rec["報_図示数"]).normalize("NFKC");
+  if(n!==""){if(Number(n)>0)out.push(`${n}点を図示した。${endDot(rec["報_図示内訳"])}`);else if(f&&!/^(なし|無し)$/.test(f))out.push("図示しえる遺物は出土しなかった。")}
+  return out.join("");
+}
+function periodSentence(rec){
+  const p=tx(rec["時期"]);
+  if(!p||/^不明/.test(p))return p?"遺構の時期は不明である。":"";
+  const bases=tx(rec["報_時期根拠"]).split("・").filter(Boolean);
+  const from=bases.length?`${bases.join("と")}から、`:"";
+  return tx(rec["時期_確度"])==="確実"?`${from}${p.replace(/である$/,"")}である。`:`${from}${p.replace(/と推定される$/,"")}と推定される。`;
+}
+function reportHeading(rec){
+  const t=typeById(rec.typeId),no=tx(rec["番号"]),br=tx(rec["枝番"]);
+  const head=rec.typeId===EDO_ID?`${no}号遺構${edoBr(br)}`:`第${no}${br}号${typeReportName(t)}`;
+  const paren=[tx(rec["報_旧番号"]),tx(rec["報_図表"])].filter(Boolean).map(x=>`（${x}）`).join("");
+  return head+paren;
+}
+// 1遺構分：{heading, items:[[見出し,本文]], missing:[...]}
+function buildReport(rec){
+  const k=kisaiOf(rec),items=[],missing=[];
+  const pos=tx(rec["位置"]);
+  items.push(["平面位置",pos?(/グリッド|区$/.test(pos)?pos:pos+"グリッド"):""]);
+  items.push(["重複",overlapSentence(rec)]);
+  items.push(["遺構形態",formSentence(rec,k)]);
+  if(k==="竪穴建物"&&tx(rec["報_竈"]))items.push(["竈",endDot(rec["報_竈"])]);
+  items.push(["覆土",fillSentence(rec)]);
+  items.push(["遺物",findsSentence(rec)]);
+  items.push(["時期",periodSentence(rec)]);
+  items.forEach(([l,v])=>{if(!v)missing.push(l)});
+  const [lL,sL,dL]=DIM_LABELS[k];
+  if(!tx(rec["報_長"]))missing.push(lL);
+  if(k!=="井戸"&&!tx(rec["報_短"]))missing.push(sL);
+  if(!tx(rec["報_深"])&&k!=="溝")missing.push(dL);
+  if(!tx(rec["報_平面形"])&&k!=="溝")missing.push("平面形");
+  if(!tx(rec["報_図示数"]))missing.push("図示点数");
+  if(tx(rec["時期"])&&!/^不明/.test(tx(rec["時期"]))&&!tx(rec["報_時期根拠"]))missing.push("時期の根拠");
+  return{heading:reportHeading(rec),items:items.filter(([,v])=>v),missing:[...new Set(missing)]};
+}
+const ITEM_LABEL_W=4;
+function reportText(r){
+  return[r.heading,...r.items.map(([l,v])=>`${l}${"　".repeat(Math.max(1,ITEM_LABEL_W-l.length+1))}${v}`)].join("\n");
+}
+// 報告書の並び：種別の並び → 番号順。通常の形式は「（１）竪穴建物跡」の小見出しを付ける
+function reportGroups(onlyActive){
+  const zen=n=>String(n).replace(/[0-9]/g,d=>String.fromCharCode(d.charCodeAt(0)+0xFEE0));
+  const types=onlyActive?[activeType()].filter(Boolean):st.types;
+  const groups=[];let i=0;
+  types.forEach(t=>{
+    const recs=st.items.filter(r=>r.typeId===t.id&&tx(r["番号"])).sort(cmpFeature);
+    if(!recs.length)return;i++;
+    groups.push({title:t.id===EDO_ID?"":`（${zen(i)}）${typeReportName(t)}`,reports:recs.map(r=>({rec:r,...buildReport(r)}))});
+  });
+  return groups;
+}
+
+// ── 入力画面：その場で事実記載を見る
+function renderReportPreview(){
+  const box=document.getElementById("reportPreview");if(!box)return;
+  const rec=collectForm();
+  const k=kisaiOf(rec);
+  const [lL,sL,dL]=DIM_LABELS[k];
+  const setL=(f,t)=>{const el=document.querySelector(`[data-rlabel="${f}"]`);if(el)el.textContent=t};
+  setL("長",lL);setL("短",sL);setL("深",dL);setL("長以上",`${lL}が「以上」（調査区外など）`);setL("短以上",`${sL}が「以上」`);
+  setL("床",k==="竪穴建物"?"床":"底面");
+  setL("深以上",k==="井戸"?"深さは「まで確認した」（底まで掘っていない）":"深さが「以上」");
+  document.getElementById("rKamado").style.display=k==="竪穴建物"?"":"none";
+  document.getElementById("rKisaiNote").textContent=rec["報_記載型"]?"":`（種別の既定：${typeKisai(activeType())}）`;
+  if(!tx(rec["番号"])){box.innerHTML='<div class="rp-empty">番号を入れると、ここに事実記載の文章が出ます。</div>';return}
+  const r=buildReport(rec);
+  box.innerHTML=`<div class="rp-h">${esc(r.heading)}</div>`+r.items.map(([l,v])=>`<div class="rp-row"><span class="rp-l">${esc(l)}</span><span class="rp-v">${esc(v)}</span></div>`).join("")+
+    (r.missing.length?`<div class="rp-miss">未入力：${esc(r.missing.join("、"))}</div>`:"");
+}
+let rpTimer=null;
+function scheduleReportPreview(){clearTimeout(rpTimer);rpTimer=setTimeout(renderReportPreview,250)}
+function renderReportFields(){
+  const wrap=document.getElementById("fieldReport");if(!wrap)return;
+  const chips=(key,list,multi)=>`<div class="chips" data-rchips="${key}" ${multi?'data-multi="1"':""}>${list.map(o=>`<button type="button" class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+  const dim=(f)=>`<div class="form-group"><label data-rlabel="${f}"></label><input type="text" inputmode="decimal" data-field="報_${f}" placeholder="例：1.20（幅は 0.58-1.86）"></div>`;
+  wrap.innerHTML=`
+  <div class="form-group full"><label>記載の型 <span id="rKisaiNote" class="interp-hint"></span></label>
+    <select data-field="報_記載型"><option value="">種別の既定に従う</option>${KISAI_TYPES.map(k=>`<option>${k}</option>`).join("")}</select></div>
+  <div class="form-group"><label>旧番号（調査時の番号など）</label><input type="text" data-field="報_旧番号" placeholder="例：SK4"></div>
+  <div class="form-group"><label>挿図・表の番号</label><input type="text" data-field="報_図表" placeholder="例：第18～20・175図、表－4"></div>
+  <div class="form-group full"><label>平面形</label>${chips("報_平面形",PLAN_SHAPES)}<input type="text" data-field="報_平面形" placeholder="候補から選ぶか直接入力（例：大半が調査区外のため不明だが方形と推定される）"></div>
+  ${dim("長")}${dim("短")}${dim("深")}
+  <div class="form-group"><label>&nbsp;</label>
+    <label class="chk-inline"><input type="checkbox" data-field="報_長_以上"><span data-rlabel="長以上"></span></label>
+    <label class="chk-inline"><input type="checkbox" data-field="報_短_以上"><span data-rlabel="短以上"></span></label>
+    <label class="chk-inline"><input type="checkbox" data-field="報_深_以上"><span data-rlabel="深以上"></span></label></div>
+  <div class="form-group full"><label>断面形</label>${chips("報_断面形",SECT_SHAPES)}<input type="text" data-field="報_断面形" placeholder="例：逆台形"></div>
+  <div class="form-group full"><label data-rlabel="床"></label><input type="text" data-field="報_床" placeholder="例：貼床で、竈前面から南西隅にかけ硬化が認められる／平坦"></div>
+  <div class="form-group full"><label>壁の立ち上がり</label>${chips("報_壁",WALL_WORDS)}<input type="text" data-field="報_壁" placeholder="例：やや外傾して"></div>
+  <div class="form-group full" id="rKamado"><label>竈</label><textarea data-field="報_竈" placeholder="例：北壁中央部やや東よりに設けられる。規模は長さ1.10m、幅0.99mで…"></textarea></div>
+  <div class="form-group full"><label>覆土（主体となる土）</label><input type="text" data-field="報_覆土" placeholder="例：暗褐色土とにぶい黄褐色土"><div class="interp-hint">堆積の仕方（自然堆積・人為埋め戻し）は「解釈」の埋没過程から入ります。</div></div>
+  <div class="form-group"><label>図示した遺物の点数</label><input type="text" inputmode="numeric" data-field="報_図示数" placeholder="例：7（なければ 0）"></div>
+  <div class="form-group full"><label>図示の内訳</label><textarea data-field="報_図示内訳" placeholder="例：1・7は須恵器。2～6は土師器である。1・2は坏、3は鉢、4は甑、5・6は甕である。"></textarea></div>
+  <div class="form-group full"><label>時期の根拠（報告書の書き出し）</label>${chips("報_時期根拠",PERIOD_BASES,true)}<input type="hidden" data-field="報_時期根拠"><div class="interp-hint">時期そのものは「解釈」の時期と確度から入ります（確実＝「である」、推定＝「と推定される」）。</div></div>
+  <div class="form-group full"><label>📖 事実記載（プレビュー） <button type="button" class="btn btn-blue" id="rpCopy" style="padding:3px 10px;font-size:12px;margin-left:6px">📋 コピー</button></label><div id="reportPreview" class="report-preview"></div></div>`;
+  wrap.querySelectorAll("[data-rchips]").forEach(box=>{
+    const key=box.dataset.rchips,multi=!!box.dataset.multi;
+    box.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+      const inp=wrap.querySelector(`[data-field="${key}"]`);
+      if(multi){const cur=inp.value.split("・").filter(Boolean);const i=cur.indexOf(c.dataset.v);i>=0?cur.splice(i,1):cur.push(c.dataset.v);inp.value=PERIOD_BASES.filter(x=>cur.includes(x)).join("・")}
+      else inp.value=inp.value===c.dataset.v?"":c.dataset.v;
+      st.dirty=true;refreshReportChips();scheduleReportPreview();
+    });
+  });
+  wrap.addEventListener("input",()=>{refreshReportChips();scheduleReportPreview()});
+  wrap.addEventListener("change",()=>{refreshReportChips();scheduleReportPreview()});
+  document.getElementById("rpCopy").onclick=e=>{e.preventDefault();const r=buildReport(collectForm());copyText(reportText(r))};
+}
+function refreshReportChips(){
+  document.querySelectorAll("[data-rchips]").forEach(box=>{
+    const v=document.querySelector(`[data-field="${box.dataset.rchips}"]`)?.value||"";
+    const set=box.dataset.multi?v.split("・"):[v];
+    box.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",set.includes(c.dataset.v)));
+  });
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);showToast("コピーしました")}
+  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");showToast("コピーしました")}catch(_){showToast("コピーできませんでした")}ta.remove()}
+}
+
+// ── まとめて表示（点検タブから）
+let rvGroups=[];
+function openReportView(onlyActive){
+  rvGroups=reportGroups(onlyActive);
+  const n=rvGroups.reduce((a,g)=>a+g.reports.length,0);
+  document.getElementById("rvTitle").textContent=`事実記載　${onlyActive?(isEdo()?"":activeType()?.name||""):"すべて"}　${n}件`;
+  const body=document.getElementById("rvBody");
+  if(!n){body.innerHTML='<div class="rv-page"><p>番号の入った遺構がありません。</p></div>';}
+  else body.innerHTML=`<div class="rv-page">${rvGroups.map(g=>`${g.title?`<h2>${esc(g.title)}</h2>`:""}${g.reports.map(r=>`
+    <div class="rv-feat"><h3>${esc(r.heading)}<button class="rv-open" data-id="${esc(r.rec.id)}">開く</button></h3>
+    <table>${r.items.map(([l,v])=>`<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
+    ${r.missing.length?`<div class="rp-miss">未入力：${esc(r.missing.join("、"))}</div>`:""}</div>`).join("")}`).join("")}</div>`;
+  body.querySelectorAll(".rv-open").forEach(b=>b.onclick=()=>{const r=st.items.find(x=>x.id===b.dataset.id);if(!r)return;closeReportView();st.activeTypeId=r.typeId;renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");openRow(r.id);switchTab("input");document.getElementById("sec-report")?.scrollIntoView({behavior:"smooth"})});
+  document.getElementById("reportView").classList.add("open");
+}
+function closeReportView(){document.getElementById("reportView").classList.remove("open")}
+function reportAllText(){return rvGroups.map(g=>[g.title,...g.reports.map(r=>reportText(r))].filter(Boolean).join("\n\n")).join("\n\n")}
+
+// ── Word（.docx）で保存：外部ライブラリなしで、無圧縮ZIPに最小限のWord文書を詰める
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+  files.forEach(([name,str])=>{
+    const nm=enc.encode(name),data=enc.encode(str),crc=crc32(data);
+    const loc=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)]);
+    parts.push(loc,nm,data);
+    cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=loc.length+nm.length+data.length;
+  });
+  const cenLen=cen.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts,...cen,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cenLen),...u32(off),...u16(0)])],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+function xmlEsc(s){return String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[m])}
+function exportReportDocx(){
+  if(!rvGroups.length){showToast("出力する遺構がありません");return}
+  const run=(t,bold)=>`<w:r>${bold?"<w:rPr><w:b/></w:rPr>":""}<w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+  const para=(inner,style)=>`<w:p>${style?`<w:pPr><w:pStyle w:val="${style}"/></w:pPr>`:""}${inner}</w:p>`;
+  const body=[];
+  const site=document.getElementById("siteNameInput").value.trim();
+  if(site)body.push(para(run(site),"Title"));
+  rvGroups.forEach(g=>{
+    if(g.title)body.push(para(run(g.title),"Heading2"));
+    g.reports.forEach(r=>{
+      body.push(para(run(r.heading),"Heading3"));
+      r.items.forEach(([l,v])=>body.push(para(run(l,true)+"<w:r><w:tab/></w:r>"+run(v),"Item")));
+    });
+  });
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1418" w:bottom="1418" w:left="1418" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const font='<w:rFonts w:ascii="游明朝" w:hAnsi="游明朝" w:eastAsia="游明朝"/>';
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="21"/><w:lang w:eastAsia="ja-JP"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:jc w:val="both"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Item"><w:name w:val="事実記載項目"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="left" w:pos="1050"/></w:tabs><w:ind w:left="1050" w:hanging="1050"/><w:spacing w:after="40"/></w:pPr></w:style>
+</w:styles>`;
+  const files=[
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["word/document.xml",doc],["word/styles.xml",styles],
+  ];
+  download(zipStore(files),`${site?site.replace(/[\\/:*?"<>|\s]+/g,"_")+"_":""}事実記載_${nowText().replace(/[: ]/g,"-")}.docx`);
 }
 
 // ═══════════════════════════════════════════════════
@@ -1831,6 +2178,7 @@ async function restoreDraft(){
       if(isOpen("drawModal")){e.preventDefault();closeDrawModal();return}
       if(isOpen("lightbox")){e.preventDefault();document.getElementById("lightbox").classList.remove("open");return}
       if(isOpen("handoffView")){e.preventDefault();closeHandoff();return}
+      if(isOpen("reportView")){e.preventDefault();closeReportView();return}
       return;
     }
     if(mod&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="s"){
@@ -1858,7 +2206,7 @@ async function restoreDraft(){
 
 // Androidの「戻る」で、開いている手書き・写真拡大の画面だけを閉じる（アプリから抜けない）
 (function(){
-  const CLOSERS={drawModal:()=>closeDrawModal(),lightbox:()=>document.getElementById("lightbox").classList.remove("open"),handoffView:()=>closeHandoff()};
+  const CLOSERS={reportView:()=>closeReportView(),drawModal:()=>closeDrawModal(),lightbox:()=>document.getElementById("lightbox").classList.remove("open"),handoffView:()=>closeHandoff()};
   const stack=[];let ignore=0,byBack=false;
   window.addEventListener("popstate",()=>{if(ignore>0){ignore--;return}const id=stack.pop();if(!id)return;byBack=true;try{CLOSERS[id]()}catch(e){}byBack=false});
   Object.keys(CLOSERS).forEach(id=>{
