@@ -161,6 +161,16 @@ tr.selected td{background:#ddeeff}
 .kbd-help{font-size:11px;color:#8aa;text-align:center;margin-top:8px}
 @media (hover:none){.kbd-help{display:none}}
 .print-title{display:none}
+/* 台帳の形式 */
+.mode-box{background:#fff;border:1px solid #d6e4ef;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.mode-btns{display:flex;gap:8px;flex-wrap:wrap}
+.mode-btn{flex:1;min-width:150px;padding:10px;border:2px solid #2c5f8a;border-radius:6px;background:#fff;color:#2c5f8a;font-weight:bold;font-size:14px;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center}
+.mode-btn small{font-weight:normal;font-size:11px;color:#678}
+.mode-btn.on{background:#2c5f8a;color:#fff}.mode-btn.on small{color:#cde}
+body.edo-mode .normal-only,body:not(.edo-mode) .edo-only{display:none!important}
+body.edo-mode .type-tabs{display:none}
+#modeBadge{font-size:11px;background:#c0392b;color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+#modeBadge:empty{display:none}
 
 /* 印刷 */
 @media print{
@@ -274,7 +284,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <script src="common.js"></script>
 
 <header>
-  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.3</span></h1>
+  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.4</span><span id="modeBadge"></span></h1>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
     <div class="header-btns">
       <button class="btn btn-white" id="exportJsonBtn">JSON保存</button>
@@ -295,7 +305,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
   <div class="tab active" onclick="switchTab('input')">入力・編集</div>
   <div class="tab" onclick="switchTab('list')">一覧 <span class="tab-badge" id="tabCount">0</span></div>
   <div class="tab" onclick="switchTab('check')">点検 <span class="tab-badge" id="checkCount" style="display:none">0</span></div>
-  <div class="tab" onclick="switchTab('master')">種別設定</div>
+  <div class="tab" onclick="switchTab('master')"><span class="normal-only">種別設定</span><span class="edo-only">設定</span></div>
 </div>
 
 <!-- ===== 入力タブ ===== -->
@@ -433,12 +443,21 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 
 <!-- ===== 種別設定タブ ===== -->
 <div class="panel" id="panel-master">
-  <p style="font-size:13px;color:#555;margin-bottom:10px">
+  <div class="mode-box">
+    <div style="font-weight:bold;color:#1a3f60;margin-bottom:6px">台帳の形式</div>
+    <div class="mode-btns">
+      <button class="mode-btn" data-mode="normal">通常（種別ごと）<small>SD3・SK12 など</small></button>
+      <button class="mode-btn" data-mode="edo">江戸遺跡<small>12号遺構（12S）</small></button>
+    </div>
+    <div class="interp-hint" style="margin-top:6px">切り替えても、もう一方の形式で入れた記録は消えません（切り替え直すと表示されます）。</div>
+  </div>
+  <p class="normal-only" style="font-size:13px;color:#555;margin-bottom:10px">
     遺構種別を追加・削除・編集できます。<br>
     <span style="color:#c0392b;font-size:12px">※ 種別を削除するとその種別のデータも削除されます。</span>
   </p>
   <div class="master-list" id="masterList"></div>
-  <button class="btn btn-blue" id="addTypeBtn" style="width:100%;padding:10px;margin-bottom:12px">＋ 種別を追加</button>
+  <p class="edo-only" style="font-size:13px;color:#555;margin-bottom:10px">江戸遺跡の形式では種別に分けず、遺構は「〇号遺構」、略号は「〇S」になります。性格の候補だけ設定できます。</p>
+  <button class="btn btn-blue normal-only" id="addTypeBtn" style="width:100%;padding:10px;margin-bottom:12px">＋ 種別を追加</button>
   <hr class="sep">
   <button class="btn btn-green" id="saveMasterBtn" style="width:100%;padding:12px;font-size:14px">✅ 設定を保存</button>
   <div class="notice" style="margin-top:8px">保存するとタブと入力フォームに反映されます。</div>
@@ -595,6 +614,10 @@ let st={types:[],activeTypeId:"",items:[],photos:{},selectedId:null,dirty:false,
 let pendingPhotos=[];
 let masterDraft=[];
 let formCuts=[],formReviews=[];
+// 台帳の形式：normal＝種別ごと（SD3・SK12）／edo＝江戸遺跡（種別に分けず「12号遺構」、略号「12S」）
+const EDO_ID="edo";
+const EDO_DEFAULT={id:EDO_ID,prefix:"S",name:"遺構",charOptions:["地下室","井戸","土坑","ごみ穴","溝","埋桶","埋甕","礎石","上水","下水","胞衣埋納"]};
+function isEdo(){return st.mode==="edo"}
 function typeById(id){return st.types.find(t=>t.id===id)}
 function activeType(){return typeById(st.activeTypeId)}
 function currentRows(){return st.items.filter(r=>r.typeId===st.activeTypeId)}
@@ -604,9 +627,17 @@ function featureName(rec){
   const t=typeById(rec.typeId);
   const no=String(rec["番号"]??"").trim();
   if(!no)return"";
-  return`${t?t.prefix:""}${no}${String(rec["枝番"]??"").trim()}`;
+  const br=String(rec["枝番"]??"").trim();
+  if(rec.typeId===EDO_ID)return`${no}S${br}`;          // 江戸：12S、12Sa
+  return`${t?t.prefix:""}${no}${br}`;
 }
-function labelOf(rec){return featureName(rec)||"番号未入力"}
+// 画面・印刷での呼び名。江戸は「12号遺構（12S）」
+function displayName(rec){
+  const n=featureName(rec);if(!n)return"";
+  if(rec.typeId===EDO_ID){const no=String(rec["番号"]).trim(),br=String(rec["枝番"]??"").trim();return`${no}号遺構${br}（${n}）`}
+  return n;
+}
+function labelOf(rec){return displayName(rec)||"番号未入力"}
 function defaultRecord(){
   const o={id:null,typeId:st.activeTypeId,_createdAt:nowText(),_updatedAt:nowText(),cuts:[],reviews:[]};
   allFields().forEach(([n,k])=>o[n]=k==="bool"?false:"");
@@ -663,7 +694,7 @@ function cutSummary(rec){
     return`${c.target}${rel}${c.certainty==="推定"?"（推定）":""}`;
   }).join("、");
 }
-function normName(s){return String(s??"").trim().toUpperCase().replace(/\s+/g,"")}
+function normName(s){return String(s??"").normalize("NFKC").trim().toUpperCase().replace(/\s+/g,"").replace(/^(\d+)号遺構([A-Z]*)$/,"$1S$2").replace(/[（(].*[)）]$/,"")}
 // 他の遺構の記録のうち、この遺構を相手にしているもの
 function reverseCuts(rec){
   const me=normName(featureName(rec));if(!me)return[];
@@ -717,6 +748,20 @@ function markSaved(msg="保存しました"){
   document.getElementById("autoSaveStatus").textContent="保存済："+nowText();
   showToast(msg);
 }
+async function applyMode(){
+  st.normalTypes=st.normalTypes||ensureTypeIds(await getMeta("types",DEFAULT_TYPES));
+  st.edoType=st.edoType||{...EDO_DEFAULT,...(await getMeta("edoType",{})),id:EDO_ID,prefix:"S"};
+  const all=[...(st.items||[]),...(st.otherItems||[])];
+  if(isEdo()){st.types=[st.edoType];st.items=all.filter(r=>r.typeId===EDO_ID);st.otherItems=all.filter(r=>r.typeId!==EDO_ID)}
+  else{st.types=st.normalTypes;st.items=all.filter(r=>r.typeId!==EDO_ID);st.otherItems=all.filter(r=>r.typeId===EDO_ID)}
+  st.activeTypeId=st.types[0]?.id||"";
+  document.body.classList.toggle("edo-mode",isEdo());
+  document.getElementById("modeBadge").textContent=isEdo()?"江戸遺跡":"";
+}
+async function saveTypes(){
+  if(isEdo()){st.edoType=st.types[0];await setMeta("edoType",st.edoType)}
+  else{st.normalTypes=st.types;await setMeta("types",st.types)}
+}
 async function loadAll(){
   st.types=ensureTypeIds(await getMeta("types",DEFAULT_TYPES));
   let items=await idbAll("items");
@@ -740,10 +785,12 @@ async function loadAll(){
     if(JSON.stringify(it)!==before)await idbPut("items",it);
   }
   await setMeta("types",st.types);
-  st.items=items;
+  st.normalTypes=st.types;st.items=items;st.otherItems=[];
+  st.mode=await getMeta("mode",null);
+  if(!st.mode&&items.length){st.mode="normal";await setMeta("mode","normal")}   // 既にデータがある台帳はそのまま
+  await applyMode();
   const sn=await getMeta("siteName","");
   if(sn)document.getElementById("siteNameInput").value=sn;
-  if(st.types.length)st.activeTypeId=st.types[0].id;
   st.photos={};
   (await idbAll("photos")).forEach(p=>{if(!p.recordId)return;(st.photos[p.recordId]||(st.photos[p.recordId]=[])).push(p)});
   return migrated;
@@ -907,7 +954,7 @@ function updateNamePreview(){
   const no=document.querySelector('[data-field="番号"]').value.trim();
   const br=document.querySelector('[data-field="枝番"]').value.trim();
   const t=activeType();
-  document.getElementById("featureNamePreview").textContent=no?`→ ${t?t.prefix:""}${no}${br}`:"";
+  document.getElementById("featureNamePreview").textContent=!no?"":isEdo()?`→ ${no}号遺構${br}（${no}S${br}）`:`→ ${t?t.prefix:""}${no}${br}`;
 }
 
 // ── 切り合い ──
@@ -1296,7 +1343,7 @@ function renderTable(){
   body.innerHTML=rows.map(row=>{
     const cnt=(st.photos[row.id]||[]).length;
     const tds=TABLE_COLS.map(col=>{
-      if(col==="遺構名"){const n=featureName(row);return`<td style="font-weight:bold;white-space:nowrap">${n?esc(n):'<span style="color:#c0392b;font-weight:normal">番号未入力</span>'}</td>`}
+      if(col==="遺構名"){const n=displayName(row);return`<td style="font-weight:bold;white-space:nowrap">${n?esc(n):'<span style="color:#c0392b;font-weight:normal">番号未入力</span>'}</td>`}
       if(col==="解釈"){
         const m=missingOf(row);
         return m.length?`<td title="${esc(m.join("、"))}"><span class="interp-ng">未記入 ${m.length}</span></td>`:`<td><span class="interp-ok">✓</span></td>`;
@@ -1337,13 +1384,25 @@ function splitOpts(s){return String(s||"").split(/[、,，\n]/).map(x=>x.trim())
 function syncDraftFromDom(){
   document.querySelectorAll(".master-item").forEach(item=>{
     const t=masterDraft.find(x=>x.id===item.dataset.id);if(!t)return;
+    if(t.id===EDO_ID){t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);return}
     t.prefix=item.querySelector('[data-f="prefix"]').value.trim();
     t.name=item.querySelector('[data-f="name"]').value.trim();
     t.charOptions=splitOpts(item.querySelector('[data-f="opts"]').value);
   });
 }
 function renderMasterList(){
+  document.querySelectorAll(".mode-btn").forEach(b=>b.classList.toggle("on",b.dataset.mode===(st.mode||"normal")));
   const list=document.getElementById("masterList");
+  if(isEdo()){
+    const t=masterDraft[0],n=st.items.length;
+    list.innerHTML=`<div class="master-item" data-id="${esc(t.id)}">
+      <input class="pfx" value="〇S" data-f="prefix" disabled>
+      <input class="nm" value="〇号遺構" data-f="name" disabled>
+      <span style="font-size:12px;color:#888;white-space:nowrap">${n}件</span>
+      <input class="type-opts" data-f="opts" value="${esc((t.charOptions||[]).join("、"))}" placeholder="性格の候補（「、」で区切る）例：地下室、井戸、ごみ穴">
+    </div>`;
+    return;
+  }
   list.innerHTML=masterDraft.map(t=>{
     const n=st.items.filter(r=>r.typeId===t.id).length;
     return`<div class="master-item" data-id="${esc(t.id)}">
@@ -1378,7 +1437,7 @@ async function saveMaster(){
     st.items=st.items.filter(x=>x.typeId!==r.id);
   }
   st.types=structuredClone(t);
-  await setMeta("types",st.types);
+  await saveTypes();
   if(!typeById(st.activeTypeId))st.activeTypeId=st.types[0].id;
   st.selectedId=null;
   markSaved("種別設定を保存しました");renderAll();loadForm(defaultRecord(),false);switchTab("input");
@@ -1389,7 +1448,7 @@ async function saveMaster(){
 // ═══════════════════════════════════════════════════
 function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function exportJson(){
-  const data={format:"ikoudaicho/2",exportedAt:nowText(),siteName:document.getElementById("siteNameInput").value,types:st.types,records:st.items};
+  const data={format:"ikoudaicho/2",exportedAt:nowText(),siteName:document.getElementById("siteNameInput").value,mode:st.mode||"normal",types:st.normalTypes,edoType:st.edoType,records:[...st.items,...(st.otherItems||[])]};
   download(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),`遺構台帳_${nowText().replace(/[: ]/g,"-")}.json`);
 }
 function importJson(file){
@@ -1402,7 +1461,7 @@ function importJson(file){
     try{
       let items;
       if(Array.isArray(p.records)){
-        st.types=ensureTypeIds(p.types||st.types);
+        st.types=ensureTypeIds(p.types||st.normalTypes||st.types);
         items=p.records.filter(x=>x&&x.id).map(normalizeRecord);
       }else{
         st.types=ensureTypeIds(p.types||DEFAULT_TYPES);
@@ -1410,8 +1469,11 @@ function importJson(file){
       }
       await idbClear("items");
       for(const it of items)await idbPut("items",it);
-      st.items=items;
-      await setMeta("types",st.types);
+      await setMeta("types",st.types);st.normalTypes=st.types;
+      if(p.edoType){st.edoType={...EDO_DEFAULT,...p.edoType,id:EDO_ID,prefix:"S"};await setMeta("edoType",st.edoType)}
+      st.mode=p.mode||(items.some(r=>r.typeId===EDO_ID)&&!items.some(r=>r.typeId!==EDO_ID)?"edo":st.mode||"normal");
+      await setMeta("mode",st.mode);
+      st.items=items;st.otherItems=[];await applyMode();renderFormFields();
       if(p.siteName){document.getElementById("siteNameInput").value=p.siteName;await setMeta("siteName",p.siteName)}
       if(!typeById(st.activeTypeId))st.activeTypeId=st.types[0]?.id||"";
       st.selectedId=null;
@@ -1429,7 +1491,7 @@ function exportCsv(){
   rows.forEach(row=>{
     const cuts=(row.cuts||[]).filter(c=>c.target).map(c=>`${c.target}:${c.relation||"?"}/${c.basis||"?"}/${c.certainty||"?"}${c.note?"/"+c.note:""}`).join("; ");
     const revs=(row.reviews||[]).map(x=>`${x.date||""} ${x.by||""}：${x.question||""} → ${x.answer||""}`).join(" | ");
-    lines.push([site,featureName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),cuts,revs,missingOf(row).join("、"),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(","));
+    lines.push([site,displayName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),cuts,revs,missingOf(row).join("、"),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(","));
   });
   download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`${site?site.replace(/[\\/:*?"<>|\s]+/g,"_")+"_":""}${activeType()?.name||""}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`);
 }
@@ -1541,7 +1603,8 @@ const REVIEW_CATS=[
 function reviewCats(q){const c=REVIEW_CATS.filter(([,re])=>re.test(q)).map(([n])=>n);return c.length?c:["その他"]}
 // 文中の遺構名（例 SD3・SK12a）を伏せる
 function maskNames(text){
-  const pf=st.types.map(t=>String(t.prefix||"").replace(/[^A-Za-z]/g,"")).filter(Boolean);
+  text=String(text).replace(/\d+\s*号遺構[a-z]?/g,"（遺構）").replace(/(^|[^A-Za-z0-9])\d+S[a-z]?(?![A-Za-z])/g,"$1（遺構）");
+  const pf=st.types.filter(t=>t.id!==EDO_ID).map(t=>String(t.prefix||"").replace(/[^A-Za-z]/g,"")).filter(Boolean);
   if(!pf.length)return text;
   return String(text).replace(new RegExp(`(?:${pf.join("|")})\\s*\\d+[a-z]?`,"gi"),"（遺構）");
 }
@@ -1652,6 +1715,19 @@ function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");r
 // Wire up
 // ═══════════════════════════════════════════════════
 document.getElementById("saveBtn").onclick      =()=>saveCurrent(false);
+document.querySelectorAll(".mode-btn").forEach(b=>b.onclick=()=>changeMode(b.dataset.mode));
+async function changeMode(m){
+  if((st.mode||"normal")===m)return;
+  if(st.dirty&&!(await UI.confirm("保存していない入力があります。破棄して形式を切り替えますか？",{okText:"切り替える",danger:true})))return;
+  const nOther=(st.otherItems||[]).length;
+  const msg=m==="edo"?"江戸遺跡の形式（種別に分けず「〇号遺構」、略号「〇S」）に切り替えます。":"通常の形式（種別ごと）に切り替えます。";
+  if(!(await UI.confirm(msg+(st.items.length?`\n今の${st.items.length}件は消えずに残り、元の形式に戻すと表示されます。`:"")+(nOther?`\n切り替え先の形式で入れた記録が${nOther}件あります。`:""),{okText:"切り替える"})))return;
+  st.mode=m;await setMeta("mode",m);await applyMode();
+  st.selectedId=null;st.dirty=false;await setMeta("draft",null);
+  renderFormFields();renderAll();loadForm(defaultRecord(),false);
+  masterDraft=structuredClone(st.types);renderMasterList();
+  showToast(m==="edo"?"江戸遺跡の形式にしました":"通常の形式にしました");
+}
 document.getElementById("newFromFormBtn").onclick=()=>saveCurrent(true);
 document.getElementById("resetBtn").onclick     =()=>{const row=st.selectedId?st.items.find(r=>r.id===st.selectedId):null;loadForm(row?structuredClone(row):defaultRecord(),false);st.dirty=false};
 document.getElementById("delBtn").onclick       =deleteSelected;
@@ -1702,6 +1778,7 @@ window.addEventListener("pagehide",()=>{saveDraft()});
 async function restoreDraft(){
   const d=await getMeta("draft",null);if(!d||!d.form)return;
   const type=typeById(d.activeTypeId);
+  if(!type)return;
   const label=`${type?.name||""} / ${labelOf(d.form)||"（番号なし）"}`;
   if(await UI.confirm(`前回、保存せずに閉じた入力が残っています（${d.savedAt}）。\n${label}\n\n入力画面に戻しますか？`,{okText:"戻す",cancelText:"捨てる"})){
     if(type)st.activeTypeId=type.id;
@@ -1718,6 +1795,10 @@ async function restoreDraft(){
 (async()=>{
   await openDB();
   const migrated=await loadAll();
+  if(!st.mode){
+    const edo=await UI.confirm("台帳の形式を選んでください。\n\n・通常：種別ごと（SD3・SK12 など）\n・江戸遺跡：種別に分けず「12号遺構」、略号「12S」\n\nあとから「種別設定」タブで切り替えられます。",{okText:"江戸遺跡",cancelText:"通常"});
+    st.mode=edo?"edo":"normal";await setMeta("mode",st.mode);await applyMode();
+  }
   renderFormFields();
   renderAll();
   loadForm(defaultRecord(),false);
