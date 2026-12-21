@@ -32,9 +32,11 @@ header h1{font-size:16px;font-weight:bold;white-space:nowrap}
 
 .site-bar{background:#152a3e;padding:8px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #2c5f8a}
 .site-bar label{font-size:12px;color:#7eb8e0;white-space:nowrap;font-weight:bold}
-.site-bar input{flex:1;padding:6px 8px;font-size:13px;border:1px solid #2c5f8a;border-radius:4px;background:#0d1f2e;color:#fff}
+.site-bar input[type=text]{flex:1;width:auto;padding:6px 8px;font-size:14px;border:1px solid #2c5f8a;border-radius:4px;background:#0d1f2e;color:#fff}
+.site-bar input[type=text]::placeholder{color:#6f8fa8}
+.site-bar input[type=text]:focus{outline:2px solid #4fc3f7;outline-offset:0}
 
-.tabs{display:flex;background:#1a3f60;position:sticky;top:52px;z-index:99}
+.tabs{display:flex;background:#1a3f60;position:sticky;top:var(--hdrH,52px);z-index:99}
 .tab{flex:1;padding:10px 4px;text-align:center;color:#aad;cursor:pointer;font-size:13px;border-bottom:3px solid transparent}
 .tab.active{color:#fff;border-bottom:3px solid #4fc3f7;font-weight:bold}
 .tab-badge{display:inline-block;background:#4fc3f7;color:#1a3f60;border-radius:10px;padding:0 6px;font-size:11px;margin-left:3px}
@@ -144,12 +146,32 @@ tr.selected td{background:#ddeeff}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(6px);background:#152a3e;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;z-index:400;opacity:0;pointer-events:none;transition:all .22s;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+/* PC：広い画面では入力欄を読みやすい幅に。マウスで触れた所が分かるように */
+@media (min-width:1100px){
+  #panel-input,#panel-check,#panel-master{max-width:1280px;margin:0 auto}
+}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover:not(:disabled){filter:brightness(1.1)}
+  .tab:hover{color:#fff;background:rgba(255,255,255,.06)}
+  .type-tab:hover:not(.active){background:#eaf3fb}
+  #dataTable tbody tr[data-id]:hover{background:#eef5fb;cursor:pointer}
+  .photo-add-area:hover{background:#eaf3fb}
+}
+:focus-visible{outline:2px solid #3498db;outline-offset:1px}
+.kbd-help{font-size:11px;color:#8aa;text-align:center;margin-top:8px}
+@media (hover:none){.kbd-help{display:none}}
+.print-title{display:none}
+
 /* 印刷 */
 @media print{
   header,.tabs,.type-tabs,.action-bar,.save-btns,.photo-area,.draw-modal,.toast,.site-bar{display:none!important}
   body{background:#fff;font-size:11pt}
-  .panel{display:block!important;padding:0}
-  #panel-list{display:block!important}
+  .panel{display:none!important;padding:0}
+  body.ledger-printing #panel-list{display:block!important;max-width:none}
+  body.ledger-printing .print-title{display:block;font-size:13pt;font-weight:bold;margin-bottom:6px}
+  body.ledger-printing th{background:#e8eef4!important;color:#111!important;border-bottom:1px solid #888}
+  body.ledger-printing .op-col,body.ledger-printing .list-table-wrap .btn{display:none!important}
+  .kbd-help{display:none!important}
   .list-table-wrap{overflow:visible}
   table{min-width:0}
   @page{margin:15mm}
@@ -252,13 +274,13 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <script src="common.js"></script>
 
 <header>
-  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.2</span></h1>
+  <h1>🏛 遺構管理台帳 <span style="font-size:12px;font-weight:400;color:#aad">ver.2.3</span></h1>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
     <div class="header-btns">
       <button class="btn btn-white" id="exportJsonBtn">JSON保存</button>
       <button class="btn btn-white" id="importJsonBtn">JSON読込</button>
       <button class="btn btn-orange" id="exportCsvBtn">CSV出力</button>
-      <button class="btn btn-white" onclick="window.print()">🖨 印刷</button>
+      <button class="btn btn-white" id="printLedgerBtn" title="一覧の台帳を印刷（Ctrl+P）">🖨 印刷</button>
     </div>
     <div id="autoSaveStatus" style="font-size:11px;color:#aad">自動保存：未保存</div>
   </div>
@@ -353,7 +375,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 
   <div class="rec-checks" id="recChecks"></div>
   <div class="save-btns">
-    <button class="btn btn-green" id="saveBtn">💾 保存する</button>
+    <button class="btn btn-green" id="saveBtn" title="保存（Ctrl+S）">💾 保存する</button>
     <button class="btn btn-blue" id="newFromFormBtn">＋ 別レコードとして保存</button>
   </div>
   <div style="text-align:center;margin-top:6px;display:flex;gap:8px;justify-content:center">
@@ -362,6 +384,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     <button class="btn btn-navy" id="dupBtn"   style="padding:8px 20px">複製</button>
     <button class="btn btn-blue" id="hoOneBtn" style="padding:8px 20px">📐 図化引継ぎ</button>
   </div>
+  <div class="kbd-help">PC：Ctrl+S 保存 ／ Esc 拡大・手書き・確認を閉じる ／ Ctrl+V 写真を貼り付け ／ 手書き中 Ctrl+Z 戻す</div>
   <div class="notice" id="formStatus">未選択 — 「一覧」からレコードを選択するか、新規入力してください</div>
 </div>
 
@@ -374,6 +397,7 @@ canvas,#lbImg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     <button class="btn btn-white" id="addBtn" style="border:1px solid #ccc">＋ 新規追加</button>
     <button class="btn btn-white" id="clearSearch" style="border:1px solid #ccc">✕ クリア</button>
   </div>
+  <div class="print-title" id="printTitle"></div>
   <div class="list-table-wrap">
     <table id="dataTable">
       <thead id="tableHead"></thead>
@@ -1264,7 +1288,7 @@ function renderTable(){
     const sc=st.sortField===col?" sort-"+st.sortDir:"";
     return`<th class="${sc}" data-col="${esc(col)}">${esc(col)}</th>`;
   }).join("");
-  head.innerHTML=`<tr>${ths}<th>操作</th></tr>`;
+  head.innerHTML=`<tr>${ths}<th class="op-col">操作</th></tr>`;
   head.querySelectorAll("th[data-col]").forEach(th=>{th.onclick=()=>{st.sortField===th.dataset.col?st.sortDir=st.sortDir==="asc"?"desc":"asc":(st.sortField=th.dataset.col,st.sortDir="asc");renderTable()}});
   const rows=visibleRows();
   document.getElementById("listCount").textContent=`${rows.length}件 / 全${currentRows().length}件`;
@@ -1291,7 +1315,7 @@ function renderTable(){
     return`<tr class="${st.selectedId===row.id?"selected":""}" data-id="${esc(row.id)}">
       <td>${cnt?`<span class="photo-cnt">📷 ${cnt}</span>`:`<span style="color:#ccc">－</span>`}</td>
       ${tds}
-      <td><button class="edit-btn" data-id="${esc(row.id)}">編集</button> <button class="del-btn" data-id="${esc(row.id)}">削除</button></td>
+      <td class="op-col"><button class="edit-btn" data-id="${esc(row.id)}">編集</button> <button class="del-btn" data-id="${esc(row.id)}">削除</button></td>
     </tr>`;
   }).join("");
   body.querySelectorAll(".edit-btn").forEach(btn=>{btn.onclick=e=>{e.stopPropagation();openRow(btn.dataset.id)}});
@@ -1398,15 +1422,16 @@ function importJson(file){
 }
 function exportCsv(){
   const af=allFields(),rows=visibleRows();
-  const hdr=["遺構名",...af.map(f=>f[0]),"切り合い","確認記録","未記入","作成日時","更新日時","ID"];
+  const site=document.getElementById("siteNameInput").value.trim();
+  const hdr=["遺跡名・調査区","遺構名",...af.map(f=>f[0]),"切り合い","確認記録","未記入","作成日時","更新日時","ID"];
   const esc2=v=>{const s=String(v??"");return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const lines=[hdr.map(esc2).join(",")];
   rows.forEach(row=>{
     const cuts=(row.cuts||[]).filter(c=>c.target).map(c=>`${c.target}:${c.relation||"?"}/${c.basis||"?"}/${c.certainty||"?"}${c.note?"/"+c.note:""}`).join("; ");
     const revs=(row.reviews||[]).map(x=>`${x.date||""} ${x.by||""}：${x.question||""} → ${x.answer||""}`).join(" | ");
-    lines.push([featureName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),cuts,revs,missingOf(row).join("、"),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(","));
+    lines.push([site,featureName(row),...af.map(([n,k])=>k==="bool"?(row[n]?"1":"0"):(row[n]??"")),cuts,revs,missingOf(row).join("、"),row._createdAt??"",row._updatedAt??"",row.id].map(esc2).join(","));
   });
-  download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`${activeType()?.name||""}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`);
+  download(new Blob(["﻿"+lines.join("\n")],{type:"text/csv;charset=utf-8;"}),`${site?site.replace(/[\\/:*?"<>|\s]+/g,"_")+"_":""}${activeType()?.name||""}_台帳_${nowText().replace(/[: ]/g,"-")}.csv`);
 }
 
 
@@ -1609,7 +1634,17 @@ function handoffList(onlyPending){
   if(onlyPending)recs=recs.filter(r=>!r["図化引継ぎ日"]);
   openHandoff(recs,`図化引継ぎ　${activeType()?.name||""}${onlyPending?"（引継ぎ日が未記入）":""}　${recs.length}件`);
 }
-window.addEventListener("afterprint",()=>document.body.classList.remove("ho-printing"));
+window.addEventListener("afterprint",()=>document.body.classList.remove("ho-printing","ledger-printing"));
+// 台帳（一覧）の印刷：画面の🖨印刷ボタンでも、PCの Ctrl+P でも、一覧の表だけを印刷する
+function prepareLedgerPrint(){
+  if(document.body.classList.contains("ho-printing"))return;
+  renderTable();
+  const site=document.getElementById("siteNameInput").value.trim();
+  document.getElementById("printTitle").textContent=[site||"（遺跡名・調査区 未記入）",`${activeType()?.name||""} 台帳`,`${visibleRows().length}件`,todayText()].join("　");
+  document.body.classList.add("ledger-printing");
+}
+window.addEventListener("beforeprint",prepareLedgerPrint);
+document.getElementById("printLedgerBtn").onclick=()=>{prepareLedgerPrint();window.print()};
 
 function renderAll(){renderTypeTabs("typeTabs");renderTypeTabs("typeTabsList");renderTable();updateTabCount();updateCheckBadge();if(document.getElementById("panel-check").classList.contains("active"))renderCheckPanel();masterDraft=structuredClone(st.types);renderMasterList()}
 
@@ -1638,7 +1673,11 @@ document.getElementById("lbClose").onclick=()=>document.getElementById("lightbox
 document.getElementById("lightbox").onclick=e=>{if(e.target===document.getElementById("lightbox"))document.getElementById("lightbox").classList.remove("open")};
 document.getElementById("addTypeBtn").onclick=()=>{syncDraftFromDom();masterDraft.push({id:newTypeId(),prefix:"SX",name:"新種別",charOptions:[]});renderMasterList()};
 document.getElementById("saveMasterBtn").onclick=saveMaster;
-document.getElementById("siteNameInput").addEventListener("change",async e=>{await setMeta("siteName",e.target.value)});
+{const si=document.getElementById("siteNameInput");let t=null;
+ const put=()=>{clearTimeout(t);t=null;setMeta("siteName",si.value).catch(()=>{})};
+ si.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(put,400)});
+ si.addEventListener("change",put);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&t)put()});}
 document.getElementById("panel-input").addEventListener("input",()=>{st.dirty=true;scheduleRecordChecks()});
 document.getElementById("panel-input").addEventListener("click",()=>scheduleRecordChecks());
 document.getElementById("hoOneBtn").onclick=handoffCurrent;
@@ -1685,6 +1724,47 @@ async function restoreDraft(){
   document.getElementById("autoSaveStatus").textContent=st.items.length?"IndexedDBに保存済":"自動保存：未保存";
   if(migrated)showToast(`旧形式のデータ${migrated}件を新しい形式に移しました`,4000);
   await restoreDraft();
+})();
+
+// PC：キーボード操作と写真の貼り付け（タブレットでは使わないので影響なし）
+(function(){
+  const isOpen=id=>document.getElementById(id)?.classList.contains("open");
+  const typing=el=>el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable);
+  document.addEventListener("keydown",e=>{
+    const dlg=document.getElementById("uiDlg"),dlgOpen=dlg&&dlg.classList.contains("open");
+    const mod=e.ctrlKey||e.metaKey;
+    if(dlgOpen){   // アプリ内の確認：Enter=OK、Esc=キャンセル
+      if(e.key==="Escape"){e.preventDefault();const c=dlg.querySelector(".ui-cancel");(c.style.display==="none"?dlg.querySelector(".ui-ok"):c).click()}
+      else if(e.key==="Enter"&&!/^(INPUT|BUTTON|TEXTAREA)$/.test(e.target.tagName)){e.preventDefault();dlg.querySelector(".ui-ok").click()}
+      return;
+    }
+    if(e.key==="Escape"){
+      if(isOpen("drawModal")){e.preventDefault();closeDrawModal();return}
+      if(isOpen("lightbox")){e.preventDefault();document.getElementById("lightbox").classList.remove("open");return}
+      if(isOpen("handoffView")){e.preventDefault();closeHandoff();return}
+      return;
+    }
+    if(mod&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="s"){
+      e.preventDefault();
+      if(isOpen("drawModal"))saveDrawing();
+      else if(document.getElementById("panel-input").classList.contains("active"))saveCurrent(false);
+      else if(document.getElementById("panel-master").classList.contains("active"))document.getElementById("saveMasterBtn").click();
+      else showToast("保存は「入力・編集」タブで行います");
+      return;
+    }
+    if(mod&&!e.altKey&&e.key.toLowerCase()==="z"&&isOpen("drawModal")&&!typing(e.target)){e.preventDefault();undoDraw();return}
+  });
+  // 画像をコピーして Ctrl+V → 開いている遺構の写真に追加
+  document.addEventListener("paste",e=>{
+    if(!document.getElementById("panel-input").classList.contains("active")||isOpen("drawModal"))return;
+    const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith("image/"));
+    if(!files.length)return;
+    e.preventDefault();handlePhotoFiles(files);
+  });
+  // ヘッダーの高さが変わっても（画面幅で2段になる等）タブがヘッダーに隠れないように
+  const hdr=document.querySelector("header");
+  const fit=()=>document.documentElement.style.setProperty("--hdrH",hdr.offsetHeight+"px");
+  fit();if(window.ResizeObserver)new ResizeObserver(fit).observe(hdr);else window.addEventListener("resize",fit);
 })();
 
 // Androidの「戻る」で、開いている手書き・写真拡大の画面だけを閉じる（アプリから抜けない）
